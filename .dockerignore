@@ -1,0 +1,36 @@
+# Dependencies
+node_modules
+
+# Next.js generated files
+.next
+out
+build
+
+# Git
+.git
+.gitignore
+
+# Environment variables
+.env*
+!.env.example
+
+# Testing
+coverage
+playwright-report
+test-results
+
+# Logs
+*.log
+
+# Deployment
+.vercel
+
+# Editor configuration
+.vscode
+.idea
+
+# Documentation
+docs
+
+# TypeScript cache
+*.tsbuildinfo
