@@ -1,0 +1,107 @@
+# Architecture Decision Records
+
+This document records significant architectural and engineering decisions made throughout the project.
+
+## ADR-001: Use Next.js as a Full-Stack Framework
+
+**Status:** Accepted
+
+**Context:** The application requires a frontend, backend APIs, authentication integration and server-side AI processing.
+
+**Decision:** Use Next.js App Router with TypeScript for both frontend and backend functionality.
+
+**Alternatives considered:**
+- React with Express.
+- React with FastAPI.
+- Separate frontend and backend services.
+
+**Consequences:**
+- Reduced infrastructure complexity.
+- Shared TypeScript types across application layers.
+- Frontend and backend initially share a deployment lifecycle.
+- Server and client boundaries must be managed carefully.
+
+## ADR-002: Use Cloud-Hosted Supabase
+
+**Status:** Accepted
+
+**Context:** The application requires PostgreSQL, authentication, authorization and realtime capabilities.
+
+**Decision:** Use cloud-hosted Supabase exclusively. Do not maintain a local Supabase stack.
+
+**Consequences:**
+- Reduced local infrastructure requirements.
+- Simplified developer setup.
+- Database-related features require internet connectivity.
+- SQL migrations and database policies must be version-controlled.
+- Development and production environments should be isolated before production usage.
+
+## ADR-003: Use Google Gemini for AI Features
+
+**Status:** Accepted
+
+**Decision:** Use Google Gemini for AI-powered diagram generation, brainstorming and summarization.
+
+**Consequences:**
+- AI requests must be processed server-side.
+- API credentials must never be exposed to the browser.
+- Generated responses must be validated before being used by the application.
+- External API availability, latency and quotas must be considered.
+
+## ADR-004: Use PostCSS for Tailwind CSS Integration
+
+**Status:** Accepted
+
+**Context:** The dedicated Tailwind Turbopack loader produced a module resolution error despite the required package files being present.
+
+**Decision:** Replace the dedicated loader with the Tailwind CSS PostCSS integration while retaining Turbopack.
+
+**Consequences:**
+- The production build and development server operate successfully.
+- The application uses the conventional PostCSS configuration.
+- The precise underlying cause of the original loader failure remains unconfirmed.
+
+## ADR-005: Pin the Development Runtime
+
+**Status:** Accepted
+
+**Decision:** Use Node.js 22.23.1, npm 10.9.8, a committed package-lock.json and npm ci for reproducible dependency installation.
+
+**Consequences:**
+- Reduced environment inconsistencies.
+- Dependency upgrades must be intentional.
+- Runtime versions must be maintained as security updates become available.
+
+## ADR-006: Use Multi-Stage Docker Builds
+
+**Status:** Accepted
+
+**Decision:** Containerize the application using Next.js standalone output, multi-stage Docker builds and a non-root runtime user.
+
+**Consequences:**
+- Smaller production images compared with copying the complete development environment.
+- Separation of dependency installation, compilation and execution.
+- Public Next.js environment variables must be supplied during the build.
+- Private credentials must be supplied at runtime.
+
+## ADR-007: Validate Environment Configuration with Zod
+
+**Status:** Accepted
+
+**Decision:** Maintain separate client-side and server-side environment validation modules using Zod.
+
+**Consequences:**
+- Invalid configuration can be detected when validation is invoked.
+- Public and private environment variables remain logically separated.
+- Server-only credentials must not be imported into client components.
+
+## ADR-008: Use Milestone-Based Development
+
+**Status:** Accepted
+
+**Decision:** Implement the application incrementally through milestones, with verification, documentation and version control at each stage.
+
+**Consequences:**
+- Smaller and more manageable implementation phases.
+- Architectural problems can be identified earlier.
+- Each milestone must have explicit completion criteria.

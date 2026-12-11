@@ -1,36 +1,115 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AI Whiteboard
+
+An AI-powered collaborative whiteboard designed to help individuals and teams visualize ideas, generate diagrams, brainstorm and collaborate in real time.
+
+**Status:** Under active development.
+
+## Planned Features
+
+- Infinite canvas with drawing and diagramming tools.
+- AI-powered text-to-flowchart generation.
+- AI-assisted brainstorming using sticky notes.
+- Board summarization.
+- User authentication and board management.
+- Persistent whiteboards.
+- Role-based board sharing.
+- Real-time collaboration.
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | Next.js, React, TypeScript |
+| Styling | Tailwind CSS |
+| Canvas | tldraw (planned) |
+| Backend | Next.js Route Handlers |
+| Database | Supabase PostgreSQL |
+| Authentication | Supabase Auth |
+| Realtime | Supabase Realtime (planned) |
+| AI | Google Gemini |
+| Validation | Zod |
+| Containerization | Docker, Docker Compose |
+| Deployment | Vercel (planned) |
+
+## Prerequisites
+
+For native development:
+
+- Node.js 22.23.1
+- npm 10.9.8
+- Git
+
+For containerized execution:
+
+- Docker
+- Docker Compose
+
+A cloud-hosted Supabase project is required for database and authentication features. A Gemini API key will be required for AI features.
 
 ## Getting Started
 
-First, run the development server:
+Clone the repository and navigate to the project directory.
+
+Create your environment configuration:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Populate the required environment variables in `.env.local`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Option 1: Native Development
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+nvm use
+npm ci
+npm run dev
+```
 
-## Learn More
+### Option 2: Docker
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+docker compose --env-file .env.local up -d --build
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Open http://localhost:3000.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Quality Checks
 
-## Deploy on Vercel
+```bash
+npm run lint
+npm run typecheck
+npm run check
+npm run build
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Health Check
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+curl http://localhost:3000/api/health
+```
+
+Expected response:
+
+```json
+{"status":"ok","service":"ai-whiteboard"}
+```
+
+## Documentation
+
+- [Project Overview](docs/overview.md)
+- [Architecture](docs/architecture.md)
+- [Development Guide](docs/development.md)
+- [Command Reference](docs/commands.md)
+- [Database Design](docs/database.md)
+- [API Reference](docs/api.md)
+- [Architecture Decisions](docs/decisions.md)
+- [Roadmap](docs/roadmap.md)
+- [Testing](docs/testing.md)
+- [Security](docs/security.md)
+
+## Development Approach
+
+The project is developed incrementally through milestone-based implementation, with an emphasis on maintainability, reproducibility, security and engineering fundamentals.
+
+See the [roadmap](docs/roadmap.md) for implementation progress.
