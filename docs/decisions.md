@@ -109,3 +109,11 @@ This document records significant architectural and engineering decisions made t
 ## Canvas and persistence
 
 - [Canvas synchronization and persistence (M2 Step 2)](decisions/001-canvas-sync.md)
+
+## ADR-009 · Use Dagre for directed flowchart layout
+
+**Status** Accepted for M3 Step 2.
+
+Gemini returns semantic graph data. The server validates the payload with Zod and returns it without editing the board. A separate TypeScript adapter uses the pinned Dagre package for deterministic top-to-bottom layout. A named multigraph preserves parallel labeled edges. Dagre handles ranking, cycle breaking, crossing reduction and node placement, avoiding a custom layout engine.
+
+The tldraw adapter translates Dagre boxes into page coordinates and uses the first and last routing points for arrow bindings. It approximates intermediate routing with one native bend. Dense branches, long feedback paths and parallel edges can still cross or share portions of a route. This keeps shapes, labels and connectors editable and gives the entire insertion one undo step.
