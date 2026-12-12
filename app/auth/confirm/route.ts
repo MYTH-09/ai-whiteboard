@@ -4,54 +4,44 @@ import { createClient } from "@/lib/supabase/server";
 import { getClientEnv } from "@/lib/env/client";
 
 export async function GET(request: NextRequest) {
-    const searchParams = request.nextUrl.searchParams;
+  const code = request.nextUrl.searchParams.get("code");
 
-    const tokenHash = searchParams.get("token_hash");
-    const type = searchParams.get("type");
+  const env = getClientEnv();
 
-    const env = getClientEnv();
+  const successUrl = new URL(
+    "/dashboard",
+    env.NEXT_PUBLIC_APP_URL,
+  );
 
-    const successUrl = new URL(
-        "/dashboard",
-        env.NEXT_PUBLIC_APP_URL,
-    );
+  const errorUrl = new URL(
+    "/login",
+    env.NEXT_PUBLIC_APP_URL,
+  );
 
-    const errorUrl = new URL(
-        "/login",
-        env.NEXT_PUBLIC_APP_URL,
-    );
+  errorUrl.searchParams.set(
+    "error",
+    "confirmation_failed",
+  );
 
-    errorUrl.searchParams.set(
-        "error",
-        "confirmation_failed",
-    );
+  let destination = errorUrl;
 
-    if (!tokenHash || type !== "email") {
-        const response = NextResponse.redirect(errorUrl);
-
-        response.headers.set(
-            "Cache-Control",
-            "private, no-store",
-        );
-
-        return response;
-    }
-
+  if (code) {
     const supabase = await createClient();
 
-    const { error } = await supabase.auth.verifyOtp({
-        token_hash: tokenHash,
-        type: "email",
-    });
+    const { error } =
+      await supabase.auth.exchangeCodeForSession(code);
 
-    const response = NextResponse.redirect(
-        error ? errorUrl : successUrl,
-    );
+    if (!error) {
+      destination = successUrl;
+    }
+  }
 
-    response.headers.set(
-        "Cache-Control",
-        "private, no-store",
-    );
+  const response = NextResponse.redirect(destination);
 
-    return response;
+  response.headers.set(
+    "Cache-Control",
+    "private, no-store",
+  );
+
+  return response;
 }
