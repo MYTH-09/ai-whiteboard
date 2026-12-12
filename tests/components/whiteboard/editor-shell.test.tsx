@@ -37,5 +37,6 @@ describe("EditorShell", () => {
     });
 
     expect(within(canvas).getByText("Canvas content")).toBeInTheDocument();
+    expect(screen.getByText(/canvas changes are temporary/i)).toBeVisible();
   });
 });

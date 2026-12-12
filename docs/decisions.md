@@ -105,3 +105,7 @@ This document records significant architectural and engineering decisions made t
 - Smaller and more manageable implementation phases.
 - Architectural problems can be identified earlier.
 - Each milestone must have explicit completion criteria.
+
+## Canvas and persistence
+
+- [Canvas synchronization and persistence (M2 Step 2)](decisions/001-canvas-sync.md)

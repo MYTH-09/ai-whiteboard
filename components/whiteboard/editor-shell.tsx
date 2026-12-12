@@ -19,6 +19,10 @@ export function EditorShell({ boardId, title, children }: EditorShellProps) {
       >
         {children}
       </section>
+
+      <footer className="shrink-0 border-t bg-card px-3 py-1 text-xs text-muted-foreground sm:px-4">
+        Canvas changes are temporary and aren’t saved yet.
+      </footer>
     </div>
   );
 }

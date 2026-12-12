@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { io } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 
-import { CanvasPlaceholder } from "@/components/whiteboard/canvas-placeholder";
+import { BoardCanvas } from "@/components/whiteboard/board-canvas";
 import { EditorShell } from "@/components/whiteboard/editor-shell";
 import { EditorSkeleton } from "@/components/whiteboard/editor-skeleton";
 import { BoardError } from "@/lib/boards/errors";
@@ -57,7 +57,7 @@ async function BoardContent({ params }: BoardPageProps) {
 
   return (
     <EditorShell boardId={board.id} title={board.title}>
-      <CanvasPlaceholder />
+      <BoardCanvas boardId={board.id} />
     </EditorShell>
   );
 }
