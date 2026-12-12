@@ -1,4 +1,7 @@
+import { boardContentMessages } from "@/lib/board-content/schema";
+
 const messages = {
+  ...boardContentMessages,
   INVALID_INPUT: "Enter a prompt of 1 to 4,000 characters.",
   UNAUTHENTICATED: "Sign in to use AI.",
   FORBIDDEN: "You do not have access to AI on this board.",

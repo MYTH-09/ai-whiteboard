@@ -2,6 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
+import { BoardContentError, parseBoardContent } from "@/lib/board-content/schema";
 import { BoardError } from "@/lib/boards/errors";
 import { findOwnedBoard } from "@/lib/boards/owned-board";
 import { boardIdSchema } from "@/lib/boards/validation";
@@ -35,6 +36,7 @@ export async function generateForBoard<T>(request: {
   boardId: string;
   operation: string;
   prompt: string;
+  boardContent?: unknown;
   systemInstruction: string;
   schema: StructuredSchema<T>;
 }, session?: Session) {
@@ -51,6 +53,9 @@ export async function generateForBoard<T>(request: {
     const authorized = await authorizeBoard(board.data, session);
     const prompt = promptInput.safeParse(request.prompt);
     if (!prompt.success) throw new AIError("INVALID_INPUT");
+    const context = "boardContent" in request
+      ? JSON.stringify(parseBoardContent(request.boardContent))
+      : undefined;
     const config = getAIConfig();
     model = config.GEMINI_MODEL;
     const remaining = config.AI_TIMEOUT_MS - (Date.now() - startedAt);
@@ -58,11 +63,13 @@ export async function generateForBoard<T>(request: {
     const controller = new AbortController();
     timer = setTimeout(() => controller.abort(), remaining);
     release = await acquireAIRequest(authorized.owner_id, config, controller.signal);
-    const result = await requestStructured(config, { ...request, prompt: prompt.data }, controller.signal);
+    const result = await requestStructured(config, { ...request, prompt: prompt.data, context }, controller.signal);
     outcome = "success";
     return result;
   } catch (error) {
-    const safe = error instanceof AIError ? error : new AIError("UNAVAILABLE");
+    const safe = error instanceof AIError ? error : new AIError(
+      error instanceof BoardContentError ? error.code : "UNAVAILABLE",
+    );
     outcome = safe.code;
     throw safe;
   } finally {

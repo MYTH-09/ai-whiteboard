@@ -29,7 +29,7 @@ function mapProviderError(error: unknown): AIError {
 
 export async function requestStructured<T>(
   config: AIConfig,
-  request: { prompt: string; systemInstruction: string; schema: StructuredSchema<T> },
+  request: { prompt: string; context?: string; systemInstruction: string; schema: StructuredSchema<T> },
   signal: AbortSignal,
 ) {
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -39,7 +39,10 @@ export async function requestStructured<T>(
     try {
       response = await getClient(config.GEMINI_API_KEY).models.generateContent({
         model: config.GEMINI_MODEL,
-        contents: request.prompt,
+        contents: request.context === undefined ? request.prompt : [{
+          role: "user",
+          parts: [{ text: request.prompt }, { text: request.context }],
+        }],
         config: {
           systemInstruction: request.systemInstruction,
           responseMimeType: "application/json",
