@@ -7,6 +7,7 @@ import { TLRemoteSyncError, TLSyncErrorCloseEventReason } from "@tldraw/sync";
 import { useTheme } from "next-themes";
 import { DefaultStylePanel, Tldraw, useEditor, type TLStore } from "tldraw";
 
+import { BoardThumbnail } from "./board-thumbnail";
 import { canvasUiOverrides, configureCanvasContent } from "./canvas-policy";
 import { useBoardDocument, type TicketFailure } from "./use-board-document";
 
@@ -59,9 +60,11 @@ const canvasComponents = {
 
 function BoardCanvasEditor({
   store,
+  boardId,
   readOnly,
 }: {
   store: TLStore;
+  boardId: string;
   readOnly?: boolean;
 }) {
   return (
@@ -72,6 +75,7 @@ function BoardCanvasEditor({
       onMount={configureCanvasContent}
     >
       <CanvasPreferences readOnly={readOnly} />
+      {!readOnly && <BoardThumbnail boardId={boardId} />}
     </Tldraw>
   );
 }
@@ -126,7 +130,7 @@ function ConnectedCanvas({
   return (
     <div className="flex size-full min-h-0 flex-col">
       <div className="relative min-h-0 flex-1 overflow-hidden">
-        <BoardCanvasEditor store={connection.store} readOnly={readOnly} />
+        <BoardCanvasEditor store={connection.store} boardId={boardId} readOnly={readOnly} />
       </div>
       <p role="status" className="shrink-0 border-t bg-card px-3 py-1 text-xs text-muted-foreground sm:px-4">
         {connection.connectionStatus === "online"

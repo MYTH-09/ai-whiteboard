@@ -1,0 +1,49 @@
+import { beforeEach, expect, it, vi } from "vitest";
+
+import { BoardError } from "@/lib/boards/errors";
+
+const mocks = vi.hoisted(() => ({ getBoard: vi.fn(), replace: vi.fn(), revalidate: vi.fn() }));
+vi.mock("@/lib/boards/repository", () => ({ getBoard: mocks.getBoard }));
+vi.mock("@/lib/board-thumbnails/repository", () => ({ replaceBoardThumbnail: mocks.replace }));
+vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }));
+
+import { DELETE, GET, PUT } from "@/app/api/boards/[boardId]/thumbnail/route";
+
+const id = "550e8400-e29b-41d4-a716-446655440000";
+const version = "550e8400-e29b-41d4-a716-446655440001";
+const context = { params: Promise.resolve({ boardId: id }) };
+const url = `http://localhost/api/boards/${id}/thumbnail`;
+const pngSignature = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+const upload = (expectedVersion: string) => new Request(url, {
+  method: "PUT",
+  headers: { "x-thumbnail-version": expectedVersion, "Content-Type": "image/png" },
+  body: pngSignature,
+});
+
+beforeEach(() => vi.resetAllMocks());
+
+it("protects thumbnail reads and writes with existing board authorization", async () => {
+  mocks.getBoard.mockRejectedValue(new BoardError("UNAUTHENTICATED", "Signed out"));
+  expect((await GET(new Request(url), context)).status).toBe(401);
+  mocks.getBoard.mockRejectedValue(new BoardError("NOT_FOUND", "Board not found"));
+  expect((await PUT(upload(version), context)).status).toBe(404);
+  expect((await DELETE(new Request(url, { method: "DELETE" }), context)).status).toBe(404);
+  expect(mocks.replace).not.toHaveBeenCalled();
+});
+
+it("rejects stale revisions before upload and invalidates dashboard only for accepted writes", async () => {
+  mocks.getBoard.mockResolvedValue({ id, thumbnail_version: version });
+  expect((await PUT(upload("none"), context)).status).toBe(409);
+  expect(mocks.replace).not.toHaveBeenCalled();
+
+  mocks.replace.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  expect((await PUT(upload(version), context)).status).toBe(409);
+  expect(mocks.revalidate).not.toHaveBeenCalled();
+  expect((await PUT(upload(version), context)).status).toBe(204);
+  expect(mocks.replace).toHaveBeenLastCalledWith(
+    expect.objectContaining({ id }),
+    version,
+    { extension: "png", bytes: pngSignature },
+  );
+  expect(mocks.revalidate).toHaveBeenCalledWith("/dashboard");
+});

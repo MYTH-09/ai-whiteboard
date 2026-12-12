@@ -19,6 +19,8 @@ export type Database = {
           created_at: string
           id: string
           owner_id: string
+          thumbnail_path: string | null
+          thumbnail_version: string | null
           title: string
           updated_at: string
         }
@@ -27,6 +29,8 @@ export type Database = {
           created_at?: string
           id?: string
           owner_id: string
+          thumbnail_path?: string | null
+          thumbnail_version?: string | null
           title?: string
           updated_at?: string
         }
@@ -34,6 +38,8 @@ export type Database = {
           created_at?: string
           id?: string
           owner_id?: string
+          thumbnail_path?: string | null
+          thumbnail_version?: string | null
           title?: string
           updated_at?: string
         }

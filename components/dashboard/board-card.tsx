@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import Link from "next/link";
-import { LayoutGrid } from "lucide-react";
+import { BoardPreview } from "./board-preview";
 
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -35,24 +35,7 @@ export function BoardCard({
       >
         <Card className="gap-0 overflow-hidden p-0 shadow-none transition-colors hover:border-ring">
           <div className="relative flex aspect-video items-center justify-center overflow-hidden border-b bg-muted">
-            {thumbnailUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={thumbnailUrl}
-                alt={`Preview of ${title}`}
-                loading="lazy"
-                className="absolute inset-0 size-full object-contain"
-              />
-            ) : (
-              <div className="flex flex-col items-center gap-2 text-muted-foreground">
-                <LayoutGrid
-                  className="size-8 opacity-40"
-                  aria-hidden="true"
-                />
-
-                <span className="text-xs">No preview</span>
-              </div>
-            )}
+            <BoardPreview title={title} url={thumbnailUrl} />
           </div>
 
           <CardContent className={`space-y-1 p-4 ${actions ? "pr-12" : ""}`}>

@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
+import { removeBoardThumbnails } from "../lib/board-thumbnails/storage";
 import { ticketKey } from "../lib/canvas-sync/tickets";
 import type { Database } from "../types/database";
 import { createSyncServer } from "./server";
@@ -60,6 +61,13 @@ const { server, stop } = createSyncServer({
         .delete().eq("id", boardId).eq("owner_id", owner).select("id")
         .abortSignal(AbortSignal.timeout(3_000)).maybeSingle();
       if (error) throw new Error("Board deletion failed.");
+      if (data) {
+        try {
+          await removeBoardThumbnails(supabase, boardId);
+        } catch {
+          console.error(JSON.stringify({ service: "canvas-sync", event: "thumbnail_cleanup_failed", boardId }));
+        }
+      }
       return Boolean(data);
     },
   },

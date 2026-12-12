@@ -2,7 +2,11 @@ import { BoardActionsMenu } from "@/components/boards/board-actions-menu";
 import type { Board } from "@/lib/boards/types";
 import { BoardCard } from "./board-card";
 
-export function BoardGrid({ boards }: { boards: Board[] }) {
+type DashboardBoard = Pick<Board, "id" | "title" | "updated_at"> & {
+  thumbnailUrl?: string;
+};
+
+export function BoardGrid({ boards }: { boards: DashboardBoard[] }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {boards.map((board) => (
@@ -11,6 +15,7 @@ export function BoardGrid({ boards }: { boards: Board[] }) {
           id={board.id}
           title={board.title}
           updatedAt={board.updated_at}
+          thumbnailUrl={board.thumbnailUrl}
           actions={<BoardActionsMenu boardId={board.id} title={board.title} />}
         />
       ))}

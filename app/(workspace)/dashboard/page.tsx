@@ -8,6 +8,7 @@ import { CreateBoardButton } from "@/components/boards/create-board-button";
 import { BoardGrid } from "@/components/dashboard/board-grid";
 import { DashboardSkeleton } from "@/components/dashboard/dashboard-skeleton";
 import { EmptyState } from "@/components/dashboard/empty-state";
+import { signBoardThumbnails } from "@/lib/board-thumbnails/repository";
 import { BoardError } from "@/lib/boards/errors";
 import { listBoards } from "@/lib/boards/repository";
 
@@ -31,6 +32,8 @@ async function DashboardContent() {
     throw error;
   }
 
+  const thumbnails = await signBoardThumbnails(boards);
+
   return (
     <section className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -48,7 +51,12 @@ async function DashboardContent() {
       {boards.length === 0 ? (
         <EmptyState action={<CreateBoardButton label="Create board" />} />
       ) : (
-        <BoardGrid boards={boards} />
+        <BoardGrid boards={boards.map((board) => ({
+          id: board.id,
+          title: board.title,
+          updated_at: board.updated_at,
+          thumbnailUrl: board.thumbnail_path ? thumbnails.get(board.thumbnail_path) : undefined,
+        }))} />
       )}
     </section>
   );

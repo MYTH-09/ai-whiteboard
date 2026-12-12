@@ -40,6 +40,8 @@ const board = {
   id: boardId,
   owner_id: userId,
   title: "My board",
+  thumbnail_path: null,
+  thumbnail_version: null,
   created_at: "2026-12-12T10:00:00Z",
   updated_at: "2026-12-12T10:00:00Z",
 };
