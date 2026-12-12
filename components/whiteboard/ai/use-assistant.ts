@@ -2,13 +2,14 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useValue, type Editor, type TLPageId } from "tldraw";
 import { AIError } from "@/lib/ai/errors";
 import { promptInput } from "@/lib/ai/schemas";
+import { prepareBrainstormNoteFont } from "@/lib/brainstorm/insert";
 import { extractBoardContent } from "@/lib/board-content/extract";
 import { BoardContentError } from "@/lib/board-content/schema";
 import { insertAssistantResult, isCanvasOnline } from "./insert-result";
 import { requestAssistant, type AssistantResult, type Mode } from "./request";
 
 type Scope = { boardId: string; editor: Editor; page: TLPageId };
-type State = { scope: Scope; result?: AssistantResult; error?: string; feedback?: string; loading?: boolean; inserted?: boolean };
+type State = { scope: Scope; result?: AssistantResult; error?: string; feedback?: string; loading?: boolean; inserted?: boolean; placing?: boolean };
 
 export function useAssistant(boardId: string, title: string, editor: Editor | null) {
   const page = useValue("AI page", () => editor?.getCurrentPageId(), [editor]);
@@ -24,6 +25,7 @@ export function useAssistant(boardId: string, title: string, editor: Editor | nu
   }
   const active = useRef<AbortController | null>(null);
   const inserted = useRef<AssistantResult | null>(null);
+  const placing = useRef<AssistantResult | null>(null);
   const current = state?.scope.boardId === boardId && state.scope.editor === editor &&
     state.scope.page === page ? state : undefined;
 
@@ -32,17 +34,21 @@ export function useAssistant(boardId: string, title: string, editor: Editor | nu
     active.current = null;
   }
 
-  useLayoutEffect(() => abortRequest, [boardId, editor, page]);
+  useLayoutEffect(() => () => {
+    abortRequest();
+    placing.current = null;
+  }, [boardId, editor, page]);
 
   function changeMode(next: Mode) {
     if (next === mode) return;
     abortRequest();
+    placing.current = null;
     setState(undefined);
     setMode(next);
   }
 
   const prompt = mode === "summary" ? "" : prompts[mode];
-  const canGenerate = Boolean(editor && page && !current?.loading &&
+  const canGenerate = Boolean(editor && page && !current?.loading && !current?.placing &&
     (mode === "summary" ? online : promptInput.safeParse(prompt).success));
 
   async function generate() {
@@ -71,18 +77,32 @@ export function useAssistant(boardId: string, title: string, editor: Editor | nu
     setState(undefined);
   }
 
-  function insert() {
+  async function insert() {
     const result = current?.result;
     if (!editor || !current || !result || result.mode === "summary" || inserted.current === result ||
-      readOnly || !online || editor.getIsReadonly() || !isCanvasOnline(editor) ||
+      placing.current || readOnly || !online || editor.getIsReadonly() || !isCanvasOnline(editor) ||
       editor.getCurrentPageId() !== current.scope.page) return;
+    placing.current = result;
     try {
+      if (result.mode === "brainstorm") {
+        setState({ ...current, placing: true, error: undefined });
+        await prepareBrainstormNoteFont(editor);
+        if (placing.current !== result || editor.isDisposed || editor.getCurrentPageId() !== current.scope.page) return;
+        if (editor.getIsReadonly() || !isCanvasOnline(editor)) {
+          setState({ ...current, error: "Reconnect an editable canvas to insert these notes." });
+          return;
+        }
+      }
       insertAssistantResult(editor, result);
       inserted.current = result;
       setState({ ...current, inserted: true, feedback: "Added to the canvas.", error: undefined });
       return true;
     } catch {
-      setState({ ...current, error: "Could not insert the result. Check the available space and page shape limit, then try again." });
+      if (placing.current === result) {
+        setState({ ...current, error: "Could not insert the result. Check the available space and page shape limit, then try again." });
+      }
+    } finally {
+      if (placing.current === result) placing.current = null;
     }
   }
 

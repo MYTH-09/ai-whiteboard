@@ -5,7 +5,10 @@ import "tldraw/tldraw.css";
 import { useContext, useLayoutEffect, useState } from "react";
 import { TLRemoteSyncError, TLSyncErrorCloseEventReason } from "@tldraw/sync";
 import { useTheme } from "next-themes";
-import { DefaultStylePanel, Tldraw, useEditor, type TLStore } from "tldraw";
+import {
+  DefaultMenuPanel, DefaultStylePanel, PORTRAIT_BREAKPOINT, Tldraw,
+  useBreakpoint, useEditor, useReadonly, type TLStore, type TLUiStylePanelProps,
+} from "tldraw";
 
 import { RegisterAssistantEditor } from "./ai/editor-context";
 import { BoardThumbnail } from "./board-thumbnail";
@@ -56,17 +59,26 @@ function CanvasError() {
   );
 }
 
-function CanvasStylePanel() {
+function CanvasMenuPanel() {
+  const breakpoint = useBreakpoint();
+  const readOnly = useReadonly();
   return (
-    <div className="flex min-h-0 pt-2">
-      <DefaultStylePanel />
+    <div className="flex min-h-0 flex-col items-start">
+      <div className="shrink-0"><DefaultMenuPanel /></div>
+      {breakpoint >= PORTRAIT_BREAKPOINT.TABLET_SM && !readOnly && <DefaultStylePanel />}
     </div>
   );
 }
 
+// The toolbar's native mobile popover also reads the StylePanel slot.
+function MobileCanvasStylePanel(props: TLUiStylePanelProps) {
+  return props.isMobile ? <DefaultStylePanel {...props} /> : null;
+}
+
 const canvasComponents = {
   ErrorFallback: CanvasError,
-  StylePanel: CanvasStylePanel,
+  MenuPanel: CanvasMenuPanel,
+  StylePanel: MobileCanvasStylePanel,
 };
 
 function BoardCanvasEditor({

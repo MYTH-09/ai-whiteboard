@@ -46,7 +46,7 @@ it("inserts native notes with fresh IDs and spaces rows by measured heights", ()
   const { instance, notes, editor } = fixture();
   const first = insertBrainstorm(instance, result, { x: 10, y: 40 });
   expect(notes.get(first[0])).toMatchObject({
-    type: "note", x: 10, y: 40, props: { richText: toRichText("A tall note") },
+    type: "note", x: 10, y: 40, props: { font: "draw", richText: toRichText("A tall note") },
   });
   expect(notes.get(first[1])).toMatchObject({ x: 262, y: 40 });
   expect(notes.get(first[3])).toMatchObject({ x: 10, y: 382 });

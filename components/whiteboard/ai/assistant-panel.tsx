@@ -2,20 +2,13 @@
 
 import { Tabs } from "@base-ui/react/tabs";
 import { Copy, GitBranch, Lightbulb, ListChecks, LoaderCircle, Sparkles, X } from "lucide-react";
-import { useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import type { Editor } from "tldraw";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { FlowchartPreview } from "./flowchart-preview";
 import type { Mode } from "./request";
 import { useAssistant } from "./use-assistant";
-
-const smallScreen = "(max-width: 767px)";
-function subscribe(callback: () => void) {
-  const media = window.matchMedia(smallScreen);
-  media.addEventListener("change", callback);
-  return () => media.removeEventListener("change", callback);
-}
 
 const modes = [
   { id: "flowchart", label: "Flowchart", Icon: GitBranch },
@@ -39,23 +32,24 @@ type Props = {
   title: string;
   editor: Editor | null;
   open: boolean;
+  mobile?: boolean;
+  focusOnOpen?: boolean;
   trigger: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
 };
 
-export function AssistantPanel({ id, boardId, title, editor, open, trigger, onClose }: Props) {
-  const mobile = useSyncExternalStore(subscribe, () => window.matchMedia(smallScreen).matches, () => false);
+export function AssistantPanel({ id, boardId, title, editor, open, mobile = false, focusOnOpen = true, trigger, onClose }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const assistant = useAssistant(boardId, title, editor);
   const { mode, prompt, current } = assistant;
   const result = current?.result;
   const loading = current?.loading;
   const headingId = `${id}-title`;
-  const canInsert = assistant.online && !assistant.readOnly && !current?.inserted;
+  const canInsert = assistant.online && !assistant.readOnly && !current?.inserted && !current?.placing;
 
   useEffect(() => {
-    if (open && !mobile) heading.current?.focus();
-  }, [open, mobile]);
+    if (open && !mobile && focusOnOpen) heading.current?.focus();
+  }, [open, mobile, focusOnOpen]);
 
   function close() {
     onClose();
@@ -160,10 +154,10 @@ export function AssistantPanel({ id, boardId, title, editor, open, trigger, onCl
           )}
           {result && result.mode !== "summary" && (
             <div className="space-y-1.5">
-              <Button type="button" variant="outline" disabled={!canInsert} onClick={() => { if (assistant.insert() && mobile) close(); }}>
-                {current.inserted ? "Inserted" : result.mode === "flowchart" ? "Insert into canvas" : "Insert sticky notes"}
+              <Button type="button" variant="outline" disabled={!canInsert} onClick={() => { void assistant.insert().then((placed) => { if (placed && mobile) close(); }); }}>
+                {current.inserted ? "Inserted" : current.placing ? "Preparing notes…" : result.mode === "flowchart" ? "Insert into canvas" : "Insert sticky notes"}
               </Button>
-              {!canInsert && !current.inserted && (
+              {!canInsert && !current.inserted && !current.placing && (
                 <p className="text-xs text-muted-foreground">
                   {assistant.readOnly ? "This canvas is read-only." : "Reconnect the canvas to insert this result."}
                 </p>

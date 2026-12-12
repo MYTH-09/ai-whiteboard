@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { flowchartConnectors } from "@/lib/flowchart/connectors";
 import type { PositionedFlowchart, PositionedNode } from "@/lib/flowchart/layout";
 
 function Outline({ node }: { node: PositionedNode }) {
@@ -10,6 +11,10 @@ function Outline({ node }: { node: PositionedNode }) {
 
 export function FlowchartPreview({ graph }: { graph: PositionedFlowchart }) {
   const marker = useId();
+  const connectors = flowchartConnectors(graph);
+  const points = connectors.flatMap(({ previewPoints }) => previewPoints);
+  const minX = Math.min(0, ...points.map(({ x }) => x - 8));
+  const maxX = Math.max(graph.bounds.width, ...points.map(({ x }) => x + 8));
   return (
     <section aria-label="Flowchart result" className="space-y-2">
       <h3 className="text-sm font-semibold break-words">{graph.title}</h3>
@@ -18,17 +23,20 @@ export function FlowchartPreview({ graph }: { graph: PositionedFlowchart }) {
         <svg
           role="img"
           aria-label={`Preview of ${graph.title}`}
-          viewBox={`0 0 ${graph.bounds.width} ${graph.bounds.height}`}
-          width={Math.max(240, Math.round(graph.bounds.width * 0.62))}
-          className="block select-none text-violet-700 dark:text-violet-300"
+          viewBox={`${minX} 0 ${maxX - minX} ${graph.bounds.height}`}
+          width={Math.max(240, Math.round((maxX - minX) * 0.62))}
+          className="block h-auto max-w-full select-none text-violet-700 dark:text-violet-300"
         >
           <defs>
             <marker id={marker} markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
               <path d="M0 0 L9 4.5 L0 9 Z" className="fill-current" />
             </marker>
           </defs>
-          {graph.edges.map(({ points, label }, index) => {
-            const middle = points[Math.floor(points.length / 2)];
+          {connectors.map(({ previewPoints: points, label }, index) => {
+            const segment = Math.floor((points.length - 1) / 2);
+            const a = points[segment];
+            const b = points[segment + 1];
+            const middle = a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : undefined;
             return (
               <g key={index}>
                 <polyline

@@ -8,6 +8,14 @@ const colors = ["yellow", "light-blue", "light-green"] as const;
 const columns = 3;
 const gap = 32;
 
+export async function prepareBrainstormNoteFont(editor: Editor) {
+  const faces = editor.getCurrentTheme().fonts.draw.faces ?? [];
+  const regular = faces.find(({ weight, style }) =>
+    (!weight || weight === "normal") && (!style || style === "normal"),
+  );
+  if (regular) await editor.fonts.ensureFontIsLoaded(regular);
+}
+
 export function insertBrainstorm(editor: Editor, brainstorm: Brainstorm, position: { x: number; y: number }) {
   if (editor.getIsReadonly()) throw new Error("Cannot insert into a read-only canvas.");
   if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) {
@@ -17,7 +25,7 @@ export function insertBrainstorm(editor: Editor, brainstorm: Brainstorm, positio
   const pageId = editor.getCurrentPageId();
   const notes = ideas.map((idea, index): TLShapePartial<TLNoteShape> => ({
     id: createShapeId(), type: "note", parentId: pageId, x: position.x, y: position.y,
-    props: { color: colors[index % colors.length], font: "sans", size: "s", richText: toRichText(idea) },
+    props: { color: colors[index % colors.length], font: "draw", size: "s", richText: toRichText(idea) },
   }));
 
   return insertCanvasShapes(editor, "brainstorm", notes, () => {

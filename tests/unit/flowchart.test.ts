@@ -1,6 +1,7 @@
 import { createShapeId, PageRecordType, toRichText, type Editor } from "tldraw";
 import { describe, expect, it, vi } from "vitest";
 
+import { flowchartConnectors } from "@/lib/flowchart/connectors";
 import { insertFlowchart } from "@/lib/flowchart/insert";
 import { layoutFlowchart, type PositionedFlowchart } from "@/lib/flowchart/layout";
 import { flowchartSchema, nodeTypes } from "@/lib/flowchart/schema";
@@ -118,11 +119,35 @@ describe("tldraw mapping", () => {
       { fromId: first.shapes[6].id, toId: first.shapes[1].id, props: { terminal: "end" } },
     ]);
     expect(new Set(first.bindings.map(({ id }) => id)).size).toBe(12);
-    for (const binding of first.bindings.filter(({ toId }) => toId === first.shapes[2].id)) {
-      const { x, y } = binding.props!.normalizedAnchor!;
-      expect(Math.abs(x - 0.5) + Math.abs(y - 0.5)).toBeLessThan(0.5);
+    for (const [index, connector] of flowchartConnectors(graph).entries()) {
+      expect(first.shapes[graph.nodes.length + index]).toMatchObject({
+        type: "arrow", props: { bend: 0, kind: connector.kind, arrowheadEnd: "arrow" },
+      });
+      const snap = connector.kind === "elbow" ? "edge-point" : "none";
+      expect(first.bindings[index * 2].props).toMatchObject({ snap });
+      expect(first.bindings[index * 2 + 1].props).toMatchObject({ snap });
     }
     expect(first.shapes[0].id).not.toBe(createShapeId("n0"));
+  });
+
+  it("uses straight sequential arrows and orthogonal branch, merge and feedback previews", () => {
+    const linear = layoutFlowchart(flowchartSchema.parse({
+      ...input, nodes: input.nodes.slice(0, 2), edges: [{ source: "n0", target: "n1" }],
+    }));
+    expect(flowchartConnectors(linear)[0]).toMatchObject({ kind: "arc" });
+    const cycle = layoutFlowchart(flowchartSchema.parse({
+      ...input, edges: [...input.edges, { source: "n4", target: "n0" }, { source: "n3", target: "n3" }],
+    }));
+    const connectors = flowchartConnectors(cycle);
+    expect(connectors.filter(({ kind }) => kind === "elbow").length).toBeGreaterThanOrEqual(3);
+    expect(connectors.at(-1)).toMatchObject({ kind: "elbow" });
+    expect(connectors.at(-1)!.previewPoints).toHaveLength(4);
+    for (const { previewPoints } of connectors) {
+      previewPoints.slice(1).forEach((point, index) => {
+        const previous = previewPoints[index];
+        expect(previous.x === point.x || previous.y === point.y).toBe(true);
+      });
+    }
   });
 
   it("rejects read-only insertion and rolls back if a binding is refused", () => {

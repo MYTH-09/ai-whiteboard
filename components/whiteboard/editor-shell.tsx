@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Sparkles } from "lucide-react";
 import type { Editor } from "tldraw";
 
@@ -13,6 +13,16 @@ const AssistantPanel = dynamic(() => import("./ai/assistant-panel").then((module
   ssr: false,
 });
 
+const desktopQuery = "(min-width: 768px)";
+function subscribeDesktop(callback: () => void) {
+  const media = window.matchMedia?.(desktopQuery);
+  if (!media) return () => {};
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+const isDesktop = () => window.matchMedia?.(desktopQuery)?.matches ?? false;
+const serverDesktop = () => false;
+
 type EditorShellProps = {
   boardId: string;
   title: string;
@@ -21,8 +31,14 @@ type EditorShellProps = {
 
 export function EditorShell({ boardId, title, children }: EditorShellProps) {
   const [editor, setEditor] = useState<Editor | null>(null);
-  const [open, setOpen] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, serverDesktop);
+  const viewport = desktop ? "desktop" : "mobile";
+  const [preferences, setPreferences] = useState<{ board: string; desktop?: boolean; mobile?: boolean }>();
+  const override = preferences?.board === boardId ? preferences[viewport] : undefined;
+  const open = override ?? desktop;
+  function setOpen(value: boolean) {
+    setPreferences((previous) => ({ ...(previous?.board === boardId ? previous : {}), board: boardId, [viewport]: value }));
+  }
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
 
@@ -36,7 +52,7 @@ export function EditorShell({ boardId, title, children }: EditorShellProps) {
             aria-label="AI Assistant"
             aria-expanded={open}
             aria-controls={open ? id : undefined}
-            onClick={() => { setLoaded(true); setOpen(!open); }}
+            onClick={() => setOpen(!open)}
             className="px-2 text-violet-700 dark:text-violet-300 sm:px-2.5"
           >
             <Sparkles aria-hidden="true" />
@@ -50,7 +66,7 @@ export function EditorShell({ boardId, title, children }: EditorShellProps) {
           >
             {children}
           </section>
-          {loaded && (
+          {(desktop || preferences?.board === boardId) && (
             <AssistantPanel
               key={boardId}
               id={id}
@@ -58,6 +74,8 @@ export function EditorShell({ boardId, title, children }: EditorShellProps) {
               title={title}
               editor={editor}
               open={open}
+              mobile={!desktop}
+              focusOnOpen={override === true}
               trigger={trigger}
               onClose={() => setOpen(false)}
             />
