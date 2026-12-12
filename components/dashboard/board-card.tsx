@@ -11,6 +11,7 @@ type BoardCardProps = {
   updatedAt: string;
   thumbnailUrl?: string | null;
   darkThumbnailUrl?: string;
+  role?: "editor" | "viewer";
   actions?: ReactNode;
 };
 
@@ -21,6 +22,7 @@ export function BoardCard({
   thumbnailUrl,
   darkThumbnailUrl,
   actions,
+  role,
 }: BoardCardProps) {
   const formattedDate = new Intl.DateTimeFormat("en-IN", {
     day: "numeric",
@@ -41,7 +43,12 @@ export function BoardCard({
           </div>
 
           <CardContent className={`space-y-1 p-4 ${actions ? "pr-12" : ""}`}>
-            <h2 className="truncate text-sm font-medium">{title}</h2>
+            <div className="flex items-center gap-2">
+              <h2 className="min-w-0 flex-1 truncate text-sm font-medium">{title}</h2>
+              {role && <span className="rounded border px-1.5 py-0.5 text-xs text-muted-foreground">
+                {role === "editor" ? "Editor" : "Viewer"}
+              </span>}
+            </div>
 
             <p className="text-xs text-muted-foreground">
               Edited {formattedDate}

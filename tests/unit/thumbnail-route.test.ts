@@ -2,8 +2,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { BoardError } from "@/lib/boards/errors";
 
-const mocks = vi.hoisted(() => ({ getBoard: vi.fn(), replace: vi.fn(), revalidate: vi.fn() }));
-vi.mock("@/lib/boards/repository", () => ({ getBoard: mocks.getBoard }));
+const mocks = vi.hoisted(() => ({ requireBoardAccess: vi.fn(), replace: vi.fn(), revalidate: vi.fn() }));
+vi.mock("@/lib/boards/authorization", () => ({ requireBoardAccess: mocks.requireBoardAccess }));
 vi.mock("@/lib/board-thumbnails/repository", () => ({ replaceBoardThumbnail: mocks.replace }));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }));
 
@@ -23,16 +23,16 @@ const upload = (expectedVersion: string) => new Request(url, {
 beforeEach(() => vi.resetAllMocks());
 
 it("protects thumbnail reads and writes with existing board authorization", async () => {
-  mocks.getBoard.mockRejectedValue(new BoardError("UNAUTHENTICATED", "Signed out"));
+  mocks.requireBoardAccess.mockRejectedValue(new BoardError("UNAUTHENTICATED", "Signed out"));
   expect((await GET(new Request(url), context)).status).toBe(401);
-  mocks.getBoard.mockRejectedValue(new BoardError("NOT_FOUND", "Board not found"));
+  mocks.requireBoardAccess.mockRejectedValue(new BoardError("NOT_FOUND", "Board not found"));
   expect((await PUT(upload(version), context)).status).toBe(404);
   expect((await DELETE(new Request(url, { method: "DELETE" }), context)).status).toBe(404);
   expect(mocks.replace).not.toHaveBeenCalled();
 });
 
 it("rejects stale revisions before upload and invalidates dashboard only for accepted writes", async () => {
-  mocks.getBoard.mockResolvedValue({ id, thumbnail_version: version });
+  mocks.requireBoardAccess.mockResolvedValue({ board: { id, thumbnail_version: version }, userId: id, accessVersion: null });
   expect((await PUT(upload("none"), context)).status).toBe(409);
   expect(mocks.replace).not.toHaveBeenCalled();
 
@@ -44,13 +44,14 @@ it("rejects stale revisions before upload and invalidates dashboard only for acc
     expect.objectContaining({ id }),
     version,
     { light: { extension: "png", bytes: pngSignature } },
+    expect.objectContaining({ userId: id }),
   );
   expect(mocks.revalidate).toHaveBeenCalledWith("/dashboard");
 });
 
 
 it("publishes both variants in one versioned write", async () => {
-  mocks.getBoard.mockResolvedValue({ id, thumbnail_version: version });
+  mocks.requireBoardAccess.mockResolvedValue({ board: { id, thumbnail_version: version }, userId: id, accessVersion: null });
   mocks.replace.mockResolvedValue(true);
   const body = new FormData();
   body.set("light", new Blob([pngSignature], { type: "image/png" }));
@@ -63,5 +64,5 @@ it("publishes both variants in one versioned write", async () => {
   expect(mocks.replace).toHaveBeenCalledWith(expect.objectContaining({ id }), version, {
     light: variant,
     dark: variant,
-  });
+  }, expect.objectContaining({ userId: id }));
 });

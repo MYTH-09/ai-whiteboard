@@ -1,12 +1,16 @@
+import type { TLRecord } from "tldraw";
 import { mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { NodeSqliteWrapper, SQLiteSyncStorage, TLSocketRoom } from "@tldraw/sync-core";
 
+import type { BoardRole } from "../lib/boards/permissions";
 import { boardIdSchema } from "../lib/boards/validation";
 
+export type SessionAccess = { userId: string; role: BoardRole; accessVersion: string | null };
+
 type RoomEntry = {
-  room: TLSocketRoom;
+  room: TLSocketRoom<TLRecord, SessionAccess>;
   db: DatabaseSync;
   owner: string;
   lastAdmission: number;
@@ -51,8 +55,8 @@ export function createRooms(directory: string) {
       const db = new DatabaseSync(filename(boardId));
       try {
         db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;");
-        const storage = new SQLiteSyncStorage({ sql: new NodeSqliteWrapper(db) });
-        const room = new TLSocketRoom({
+        const storage = new SQLiteSyncStorage<TLRecord>({ sql: new NodeSqliteWrapper(db) });
+        const room = new TLSocketRoom<TLRecord, SessionAccess>({
           storage,
           log: {
             error: () => console.error(JSON.stringify({

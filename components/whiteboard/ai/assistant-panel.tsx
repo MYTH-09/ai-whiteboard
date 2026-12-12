@@ -3,6 +3,7 @@
 import { Tabs } from "@base-ui/react/tabs";
 import { Copy, GitBranch, Lightbulb, ListChecks, LoaderCircle, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, type RefObject } from "react";
+import type { BoardRole } from "@/lib/boards/permissions";
 import type { Editor } from "tldraw";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -31,6 +32,7 @@ type Props = {
   boardId: string;
   title: string;
   editor: Editor | null;
+  role?: BoardRole;
   open: boolean;
   mobile?: boolean;
   focusOnOpen?: boolean;
@@ -38,9 +40,9 @@ type Props = {
   onClose: () => void;
 };
 
-export function AssistantPanel({ id, boardId, title, editor, open, mobile = false, focusOnOpen = true, trigger, onClose }: Props) {
+export function AssistantPanel({ id, boardId, title, editor, role, open, mobile = false, focusOnOpen = true, trigger, onClose }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
-  const assistant = useAssistant(boardId, title, editor);
+  const assistant = useAssistant(boardId, title, editor, role);
   const { mode, prompt, current } = assistant;
   const result = current?.result;
   const loading = current?.loading;
@@ -77,8 +79,8 @@ export function AssistantPanel({ id, boardId, title, editor, open, mobile = fals
         onValueChange={(next) => assistant.changeMode(next as Mode)}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <Tabs.List aria-label="AI mode" className="m-3 grid shrink-0 grid-cols-3 gap-1 rounded-lg bg-muted p-1">
-          {modes.map(({ id, label, Icon }) => (
+        <Tabs.List aria-label="AI mode" className={`m-3 grid shrink-0 gap-1 rounded-lg bg-muted p-1 ${assistant.viewerOnly ? "grid-cols-1" : "grid-cols-3"}`}>
+          {modes.filter(({ id }) => !assistant.viewerOnly || id === "summary").map(({ id, label, Icon }) => (
             <Tabs.Tab
               key={id}
               value={id}

@@ -33,7 +33,7 @@ flowchart LR
     App -->|Authorized thumbnail access| Thumbs
 ```
 
-## Authorization and deletion
+## Authorization and deletion (M2 decision)
 
 Next.js issues a short-lived signed ticket scoped to the authenticated user and board UUID. At every WebSocket upgrade, the sync server verifies the ticket and checks the current board row and owner before opening or joining a room. Fail closed on missing boards or failed checks. Keep tickets out of logs and use WSS for public connections. M2 admits owners only. In M4, authorize editors and viewers explicitly and pass `isReadonly: true` for viewers at the server.
 
@@ -52,3 +52,5 @@ The published 5.7.0 packages expose `useSync` with an async `uri` callback for f
 - M2 uses neither Redis nor Docker. One Node process and local durable SQLite keep operations simple, with a single-host availability limit. Backups, disk capacity, and room lifecycle are operational responsibilities. Scaling requires explicit ownership and routing so two processes never serve the same board concurrently.
 
 This decision moves sync into M2 and defers shared access to M4. Public deployment remains conditional on tldraw licensing approval.
+
+M4 completed member access using the same room and persistence design. See [active WebSocket permissions](../security.md#active-websocket-permissions) for the current ticket, read-only and revocation behavior.

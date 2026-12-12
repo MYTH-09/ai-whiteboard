@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   require: vi.fn(), admin: vi.fn(), rpc: vi.fn(), client: vi.fn(), revalidate: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/canvas-sync/server", () => ({ invalidateSyncedMember: vi.fn() }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: mocks.admin }));
 vi.mock("@/lib/boards/authorization", () => ({ requireBoardPermission: mocks.require }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: mocks.client }));

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useValue, type Editor, type TLPageId } from "tldraw";
+import type { BoardRole } from "@/lib/boards/permissions";
 import { AIError } from "@/lib/ai/errors";
 import { promptInput } from "@/lib/ai/schemas";
 import { prepareBrainstormNoteFont } from "@/lib/brainstorm/insert";
@@ -11,16 +12,18 @@ import { requestAssistant, type AssistantResult, type Mode } from "./request";
 type Scope = { boardId: string; editor: Editor; page: TLPageId };
 type State = { scope: Scope; result?: AssistantResult; error?: string; feedback?: string; loading?: boolean; inserted?: boolean; placing?: boolean };
 
-export function useAssistant(boardId: string, title: string, editor: Editor | null) {
+export function useAssistant(boardId: string, title: string, editor: Editor | null, role: BoardRole = "owner") {
   const page = useValue("AI page", () => editor?.getCurrentPageId(), [editor]);
   const online = useValue("AI canvas connection", () => Boolean(editor && isCanvasOnline(editor)), [editor]);
   const readOnly = useValue("AI canvas readonly", () => editor?.getIsReadonly() ?? true, [editor]);
-  const [mode, setMode] = useState<Mode>("flowchart");
+  const viewerOnly = editor ? readOnly : role === "viewer";
+  const [requestedMode, setMode] = useState<Mode>(role === "viewer" ? "summary" : "flowchart");
+  const mode = viewerOnly ? "summary" : requestedMode;
   const [prompts, setPrompts] = useState({ flowchart: "", brainstorm: "" });
   const [state, setState] = useState<State>();
-  const [scopeKey, setScopeKey] = useState({ boardId, editor, page });
-  if (scopeKey.boardId !== boardId || scopeKey.editor !== editor || scopeKey.page !== page) {
-    setScopeKey({ boardId, editor, page });
+  const [scopeKey, setScopeKey] = useState({ boardId, editor, page, viewerOnly });
+  if (scopeKey.boardId !== boardId || scopeKey.editor !== editor || scopeKey.page !== page || scopeKey.viewerOnly !== viewerOnly) {
+    setScopeKey({ boardId, editor, page, viewerOnly });
     setState(undefined);
   }
   const active = useRef<AbortController | null>(null);
@@ -37,10 +40,10 @@ export function useAssistant(boardId: string, title: string, editor: Editor | nu
   useLayoutEffect(() => () => {
     abortRequest();
     placing.current = null;
-  }, [boardId, editor, page]);
+  }, [boardId, editor, page, viewerOnly]);
 
   function changeMode(next: Mode) {
-    if (next === mode) return;
+    if (next === mode || (viewerOnly && next !== "summary")) return;
     abortRequest();
     placing.current = null;
     setState(undefined);
@@ -48,8 +51,8 @@ export function useAssistant(boardId: string, title: string, editor: Editor | nu
   }
 
   const prompt = mode === "summary" ? "" : prompts[mode];
-  const canGenerate = Boolean(editor && page && !current?.loading && !current?.placing &&
-    (mode === "summary" ? online : promptInput.safeParse(prompt).success));
+  const canGenerate = Boolean(editor && page && online && !current?.loading && !current?.placing &&
+    (mode === "summary" || (!viewerOnly && promptInput.safeParse(prompt).success)));
 
   async function generate() {
     if (active.current || !editor || !page || !canGenerate || editor.getCurrentPageId() !== page) return;
@@ -124,6 +127,6 @@ export function useAssistant(boardId: string, title: string, editor: Editor | nu
     mode, changeMode, prompt, setPrompt: (value: string) => {
       if (mode !== "summary") setPrompts((previous) => ({ ...previous, [mode]: value.slice(0, 4000) }));
     },
-    current, canGenerate, generate, cancel, insert, copy, online, readOnly, page,
+    current, canGenerate, generate, cancel, insert, copy, online, readOnly, page, viewerOnly,
   };
 }

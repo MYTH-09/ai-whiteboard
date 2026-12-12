@@ -1,9 +1,13 @@
 import "server-only";
 
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/types/database";
 import { createClient } from "@/lib/supabase/server";
 import { BoardError } from "./errors";
 import { hasBoardPermission, type BoardPermission, type BoardRole } from "./permissions";
 import { boardIdSchema } from "./validation";
+
+type Session = { client: SupabaseClient<Database>; accessToken?: string };
 
 function accessDenied() {
   return new BoardError("NOT_FOUND", "Board not found");
@@ -11,29 +15,42 @@ function accessDenied() {
 
 const lookupFailed = () => new BoardError("DATABASE_ERROR", "Unable to verify board access");
 
-export async function resolveBoardRole(boardId: string): Promise<{ userId: string; role: BoardRole | null }> {
-  const client = await createClient();
-  const { data: { user }, error: authError } = await client.auth.getUser();
+async function resolveBoardAccess(boardId: string, session?: Session) {
+  const client = session?.client ?? await createClient();
+  const { data: { user }, error: authError } = await client.auth.getUser(session?.accessToken);
   if (authError || !user) throw new BoardError("UNAUTHENTICATED", "You must be signed in");
 
-  if (!boardIdSchema.safeParse(boardId).success) return { userId: user.id, role: null };
+  const missing = { userId: user.id, board: null, role: null, accessVersion: null } as const;
+  if (!boardIdSchema.safeParse(boardId).success) return missing;
 
   const { data: board, error: boardError } = await client.from("boards")
-    .select("owner_id").eq("id", boardId).maybeSingle();
+    .select("*").eq("id", boardId).maybeSingle();
   if (boardError) throw lookupFailed();
-  if (!board) return { userId: user.id, role: null };
-  if (board.owner_id === user.id) return { userId: user.id, role: "owner" };
+  if (!board) return missing;
+  if (board.owner_id === user.id) {
+    return { userId: user.id, board, role: "owner" as const, accessVersion: null };
+  }
 
   const { data: member, error: memberError } = await client.from("board_members")
-    .select("role").eq("board_id", boardId).eq("user_id", user.id).maybeSingle();
+    .select("role, access_version").eq("board_id", boardId).eq("user_id", user.id).maybeSingle();
   if (memberError) throw lookupFailed();
 
-  const role = member?.role;
-  return { userId: user.id, role: role === "editor" || role === "viewer" ? role : null };
+  if (!member || (member.role !== "editor" && member.role !== "viewer")) return missing;
+  return { userId: user.id, board, role: member.role as "editor" | "viewer", accessVersion: member.access_version };
+}
+
+export async function resolveBoardRole(boardId: string): Promise<{ userId: string; role: BoardRole | null }> {
+  const { userId, role } = await resolveBoardAccess(boardId);
+  return { userId, role };
+}
+
+export async function requireBoardAccess(boardId: string, permission: BoardPermission, session?: Session) {
+  const access = await resolveBoardAccess(boardId, session);
+  if (access.role === null || !hasBoardPermission(access.role, permission)) throw accessDenied();
+  return access;
 }
 
 export async function requireBoardPermission(boardId: string, permission: BoardPermission) {
-  const { userId, role } = await resolveBoardRole(boardId);
-  if (role === null || !hasBoardPermission(role, permission)) throw accessDenied();
+  const { userId, role } = await requireBoardAccess(boardId, permission);
   return { userId, role };
 }

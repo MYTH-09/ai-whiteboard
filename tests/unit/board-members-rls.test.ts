@@ -37,6 +37,8 @@ it("enforces the membership, board, and thumbnail policies under database roles"
 
     await db.exec(readFileSync("supabase/tests/board_members_rls.sql", "utf8"));
     await db.exec(readFileSync("supabase/tests/board_member_directory.sql", "utf8"));
+    await db.exec(readFileSync("supabase/migrations/20261213020000_enforce_shared_board_access.sql", "utf8"));
+    await db.exec(readFileSync("supabase/tests/shared_board_access.sql", "utf8"));
     expect((await db.query("SELECT id FROM public.boards")).rows).toEqual([]);
     expect((await db.query("SELECT id FROM auth.users")).rows).toEqual([]);
     expect((await db.query("SELECT name FROM storage.objects")).rows).toEqual([]);

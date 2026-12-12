@@ -101,6 +101,7 @@ it("checks live ownership and origin before opening a room, then revokes access 
     recheckMs: 30,
     boards: {
       async owner(id) { return owners.get(id) ?? null; },
+      async member() { return null; },
       async deleteOwned(id, user) {
         return owners.get(id) === user && owners.delete(id);
       },
@@ -159,3 +160,135 @@ it("checks live ownership and origin before opening a room, then revokes access 
   expect(reason.toString()).toBe("NOT_FOUND");
   expect(readdirSync(directory)).toEqual([]);
 });
+
+it("enforces viewer writes on the native protocol and refreshes only changed sessions", async () => {
+  const directory = tempDirectory();
+  const editorVersion = "550e8400-e29b-41d4-a716-446655440004";
+  const viewerVersion = "550e8400-e29b-41d4-a716-446655440005";
+  const restoredVersion = "550e8400-e29b-41d4-a716-446655440006";
+  const { RecordOpType, getTlsyncProtocolVersion } = await import("@tldraw/sync-core") as unknown as {
+    RecordOpType: { Put: "put" }; getTlsyncProtocolVersion: () => number;
+  };
+  const { createTLSchema } = await import("tldraw");
+  let membership: { role: "editor" | "viewer"; accessVersion: string } | null =
+    { role: "viewer", accessVersion: viewerVersion };
+  const running = createSyncServer({
+    dataDirectory: directory, allowedOrigins: new Set([origin]), key: secret, recheckMs: 50,
+    boards: {
+      async owner() { return owner; },
+      async member(_id, user) { return user === outsider ? membership : null; },
+      async deleteOwned() { return false; },
+    },
+  });
+  servers.push(running);
+  running.server.listen(0, "127.0.0.1");
+  await once(running.server, "listening");
+  const address = running.server.address();
+  if (!address || typeof address === "string") throw new Error("Missing test listener.");
+  const base = `127.0.0.1:${address.port}`;
+  const { memberAudience } = await import("@/lib/canvas-sync/tickets");
+  const updateTicket = await signBoardTicket(secret, memberAudience, owner, board, {
+    role: "owner", accessVersion: null, memberId: outsider,
+  });
+  const notify = (ticket = updateTicket, target = outsider) =>
+    fetch(`http://${base}/internal/boards/${board}/members/${target}`, {
+      method: "POST", headers: { Authorization: `Bearer ${ticket}` },
+    });
+
+  const socket = (ticket: string) => {
+    const params = new URLSearchParams({ ticket, sessionId: "same-session", storeId: "same-store" });
+    return new WebSocket(`ws://${base}/connect/${board}?${params}`, { origin });
+  };
+
+  function receive(client: WebSocket, type: string) {
+    return new Promise<Record<string, unknown>>((resolve) => {
+      const listener = (data: Buffer) => {
+        const event = JSON.parse(data.toString());
+        const values = event.type === "data" ? event.data : [event];
+        const match = values.find((item: { type: string }) => item.type === type);
+        if (match) {
+          client.off("message", listener);
+          resolve(match);
+        }
+      };
+      client.on("message", listener);
+    });
+  }
+
+  async function connect(ticket: string, readOnly: boolean) {
+    const client = socket(ticket);
+    await once(client, "open");
+    const ready = receive(client, "connect");
+    client.send(JSON.stringify({
+      type: "connect", connectRequestId: "authorization-test", lastServerClock: 0,
+      protocolVersion: getTlsyncProtocolVersion(), schema: createTLSchema().serialize(),
+    }));
+    expect(await ready).toMatchObject({ isReadonly: readOnly });
+    return client;
+  }
+
+  async function rejectUpgrade(ticket: string) {
+    const response = await once(socket(ticket), "unexpected-response");
+    response[1].resume();
+    response[0].destroy();
+    expect(response[1].statusCode).toBe(404);
+  }
+
+  async function push(client: WebSocket, name: string, clientClock: number) {
+    const page = PageRecordType.create({ name, index: getIndexAbove(ZERO_INDEX_KEY) });
+    const reply = receive(client, "push_result");
+    client.send(JSON.stringify({ type: "push", clientClock, diff: { [page.id]: [RecordOpType.Put, page] } }));
+    return { page, result: await reply };
+  }
+
+  const ownerTicket = await signBoardTicket(secret, connectAudience, owner, board);
+  const firstViewerTicket = await signBoardTicket(secret, connectAudience, outsider, board, membership);
+  const ownerSocket = await connect(ownerTicket, false);
+  const viewerSocket = await connect(firstViewerTicket, true);
+  expect((await push(viewerSocket, "Rejected viewer write", 1)).result.action).toBe("discard");
+  expect((await notify(ownerTicket)).status).toBe(401);
+  expect((await notify(updateTicket, owner)).status).toBe(401);
+  membership = { role: "editor", accessVersion: editorVersion };
+  const upgraded = once(viewerSocket, "close");
+  expect((await notify()).status).toBe(204);
+  await upgraded;
+  await rejectUpgrade(firstViewerTicket);
+
+  const editorTicket = await signBoardTicket(secret, connectAudience, outsider, board, membership);
+  const editorSocket = await connect(editorTicket, false);
+  const broadcast = receive(ownerSocket, "patch");
+  const { page, result } = await push(editorSocket, "Accepted editor write", 1);
+  expect(result.action).toBe("commit");
+  expect(await broadcast).toMatchObject({ diff: { [page.id]: [RecordOpType.Put, page] } });
+
+  membership = { role: "viewer", accessVersion: restoredVersion };
+  const downgraded = once(editorSocket, "close");
+  await downgraded;
+  await rejectUpgrade(editorTicket);
+  await rejectUpgrade(firstViewerTicket);
+  const restoredTicket = await signBoardTicket(secret, connectAudience, outsider, board, membership);
+  const restored = await connect(restoredTicket, true);
+  expect((await push(restored, "Rejected downgraded write", 2)).result.action).toBe("discard");
+
+  membership = null;
+  const revoked = once(restored, "close");
+  expect((await notify()).status).toBe(204);
+  const [code, reason] = await revoked;
+  expect(code).toBe(TLSyncErrorCloseEventCode);
+  expect(reason.toString()).toBe("FORBIDDEN");
+  await rejectUpgrade(restoredTicket);
+  expect(ownerSocket.readyState).toBe(WebSocket.OPEN);
+  await running.stop();
+  servers.pop();
+
+  const rooms = createRooms(directory);
+  try {
+    const names = rooms.open(board, owner).getCurrentSnapshot().documents
+      .flatMap(({ state }) => state.typeName === "page" && "name" in state ? [state.name] : []);
+    expect(names).toContain("Accepted editor write");
+    expect(names).not.toContain("Rejected viewer write");
+    expect(names).not.toContain("Rejected downgraded write");
+  } finally {
+    rooms.close(board);
+  }
+}, 15_000);

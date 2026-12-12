@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ board: vi.fn(), rate: vi.fn(), gemini: vi.fn() }));
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/boards/repository", () => ({ getBoard: mocks.board }));
+vi.mock("@/lib/boards/authorization", () => ({ requireBoardAccess: mocks.board }));
 vi.mock("@/lib/ai/rate-limit", () => ({ acquireAIRequest: mocks.rate }));
 vi.mock("@google/genai", () => ({
   GoogleGenAI: class { models = { generateContent: mocks.gemini }; },
@@ -29,7 +29,7 @@ beforeEach(() => {
   vi.stubEnv("GEMINI_API_KEY", "mock-key");
   vi.stubEnv("GEMINI_MODEL", "gemini-mock");
   vi.spyOn(console, "info").mockImplementation(() => {});
-  mocks.board.mockResolvedValue({ id: boardId, owner_id: boardId });
+  mocks.board.mockResolvedValue({ userId: boardId });
   mocks.rate.mockResolvedValue(async () => {});
   mocks.gemini.mockResolvedValue({ text: JSON.stringify(graph), candidates: [{ finishReason: "STOP" }] });
 });
@@ -44,7 +44,7 @@ it("returns only the validated semantic graph and uses a structured Gemini schem
   expect(res.status).toBe(200);
   expect(res.headers.get("Cache-Control")).toBe("private, no-store");
   expect(await res.json()).toEqual({ graph });
-  expect(mocks.board).toHaveBeenCalledWith(boardId);
+  expect(mocks.board).toHaveBeenCalledWith(boardId, "generateAI", undefined);
   expect(mocks.gemini).toHaveBeenCalledWith(expect.objectContaining({
     contents: "Describe a flow",
     config: expect.objectContaining({

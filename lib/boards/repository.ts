@@ -3,7 +3,8 @@ import "server-only";
 import { deleteSyncedBoard } from "@/lib/canvas-sync/server";
 import { createClient } from "@/lib/supabase/server";
 
-import { findOwnedBoard } from "./owned-board";
+import { requireBoardAccess } from "./authorization";
+import type { BoardRole } from "./permissions";
 import { BoardError } from "./errors";
 import type { Board } from "./types";
 import { boardIdSchema, boardTitleSchema } from "./validation";
@@ -70,13 +71,13 @@ export async function createBoard(title: string): Promise<Board> {
 
 // READ ALL
 
-export async function listBoards(): Promise<Board[]> {
+export async function listBoards(): Promise<(Board & { role: BoardRole })[]> {
   const { supabase, user } = await getAuthenticatedClient();
 
   const { data, error } = await supabase
     .from("boards")
-    .select("*")
-    .eq("owner_id", user.id)
+    .select("*, board_members(role)")
+    .eq("board_members.user_id", user.id)
     .order("updated_at", {
       ascending: false,
     });
@@ -87,17 +88,16 @@ export async function listBoards(): Promise<Board[]> {
     throw new BoardError("DATABASE_ERROR", "Unable to retrieve boards");
   }
 
-  return data ?? [];
+  return (data ?? []).flatMap(({ board_members, ...board }) => {
+    const role = board.owner_id === user.id ? "owner" : board_members[0]?.role;
+    return role === "owner" || role === "editor" || role === "viewer" ? [{ ...board, role }] : [];
+  });
 }
 
 // READ ONE
 
-export async function getBoard(boardId: string): Promise<Board> {
-  const validId = validateBoardId(boardId);
-
-  const { supabase, user } = await getAuthenticatedClient();
-
-  return findOwnedBoard(supabase, validId, user.id);
+export async function getBoard(boardId: string) {
+  return requireBoardAccess(validateBoardId(boardId), "read");
 }
 
 // UPDATE
@@ -137,7 +137,7 @@ export async function renameBoard(
 // DELETE
 
 export async function deleteBoard(boardId: string): Promise<void> {
-  const board = await getBoard(boardId);
+  const { board } = await requireBoardAccess(boardId, "delete");
   let deleted: boolean;
   try {
     deleted = await deleteSyncedBoard(board.id, board.owner_id);

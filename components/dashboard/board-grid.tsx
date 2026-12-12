@@ -1,8 +1,10 @@
 import { BoardActionsMenu } from "@/components/boards/board-actions-menu";
+import type { BoardRole } from "@/lib/boards/permissions";
 import type { Board } from "@/lib/boards/types";
 import { BoardCard } from "./board-card";
 
 type DashboardBoard = Pick<Board, "id" | "title" | "updated_at"> & {
+  role?: BoardRole;
   thumbnailUrl?: string;
   darkThumbnailUrl?: string;
 };
@@ -18,7 +20,8 @@ export function BoardGrid({ boards }: { boards: DashboardBoard[] }) {
           updatedAt={board.updated_at}
           thumbnailUrl={board.thumbnailUrl}
           darkThumbnailUrl={board.darkThumbnailUrl}
-          actions={<BoardActionsMenu boardId={board.id} title={board.title} />}
+          role={board.role === "editor" || board.role === "viewer" ? board.role : undefined}
+          actions={!board.role || board.role === "owner" ? <BoardActionsMenu boardId={board.id} title={board.title} /> : undefined}
         />
       ))}
     </div>

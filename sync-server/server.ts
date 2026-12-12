@@ -3,11 +3,12 @@ import type { Duplex } from "node:stream";
 import { WebSocketServer } from "ws";
 
 import { boardIdSchema } from "../lib/boards/validation";
-import { connectAudience, deleteAudience, verifyBoardTicket } from "../lib/canvas-sync/tickets";
-import { createRooms } from "./rooms";
+import { connectAudience, deleteAudience, memberAudience, verifyBoardTicket, type BoardTicketAudience } from "../lib/canvas-sync/tickets";
+import { createRooms, type SessionAccess } from "./rooms";
 
 export type BoardDirectory = {
   owner(boardId: string): Promise<string | null>;
+  member(boardId: string, userId: string): Promise<Pick<SessionAccess, "role" | "accessVersion"> | null>;
   deleteOwned(boardId: string, owner: string): Promise<boolean>;
 };
 
@@ -44,7 +45,7 @@ export function createSyncServer({
   let rechecking: Promise<void> | undefined;
   let reconciling: Promise<void> | undefined;
 
-  async function checkTicket(audience: typeof connectAudience | typeof deleteAudience, token: string, id: string) {
+  async function checkTicket(audience: BoardTicketAudience, token: string, id: string) {
     try {
       return await verifyBoardTicket(key, audience, token, id);
     } catch {
@@ -67,15 +68,18 @@ export function createSyncServer({
       response.end(JSON.stringify({ ok: !stopping }));
       return;
     }
-    const id = request.url?.match(/^\/internal\/boards\/([^/?]+)$/)?.[1];
-    if (request.method !== "DELETE" || !id || !boardIdSchema.safeParse(id).success) {
+    const deletion = request.method === "DELETE" ? request.url?.match(/^\/internal\/boards\/([^/?]+)$/) : undefined;
+    const memberChange = request.method === "POST" ? request.url?.match(/^\/internal\/boards\/([^/?]+)\/members\/([^/?]+)$/) : undefined;
+    const id = deletion?.[1] || memberChange?.[1];
+    const memberId = memberChange?.[2];
+    if (!id || !boardIdSchema.safeParse(id).success || (memberId && !boardIdSchema.safeParse(memberId).success)) {
       response.writeHead(404).end();
       return;
     }
 
     const token = request.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];
-    const claims = token && await checkTicket(deleteAudience, token, id);
-    if (!claims) {
+    const claims = token && await checkTicket(memberId ? memberAudience : deleteAudience, token, id);
+    if (!claims || claims.memberId !== (memberId || undefined)) {
       response.writeHead(401).end();
       return;
     }
@@ -85,6 +89,10 @@ export function createSyncServer({
         if (stopping) return 503;
         if (await boards.owner(id) !== claims.sub) return 404;
         if (claims.exp <= Date.now() / 1000) return 401;
+        if (memberId) {
+          await recheckMember(id, memberId);
+          return 204;
+        }
         rooms.close(id);
         if (!(await boards.deleteOwned(id, claims.sub))) return 404;
         cleanup(id);
@@ -92,7 +100,7 @@ export function createSyncServer({
       });
       response.writeHead(status).end();
     } catch {
-      logFailure("board_delete_failed", id);
+      logFailure(memberId ? "member_invalidation_failed" : "board_delete_failed", id);
       response.writeHead(503).end();
     }
   });
@@ -118,13 +126,24 @@ export function createSyncServer({
       if (socket.destroyed || stopping) return;
       const owner = await boards.owner(id);
       if (socket.destroyed || stopping) return;
-      if (owner !== claims.sub) return reject(socket, 404);
+      if (!owner) return reject(socket, 404);
+      const access = await currentAccess(id, owner, claims.sub);
+      if (!access || access.role !== claims.role || access.accessVersion !== claims.accessVersion) {
+        return reject(socket, 404);
+      }
+      if (socket.destroyed || stopping) return;
       if (claims.exp <= Date.now() / 1000) return reject(socket, 401);
       const room = rooms.open(id, owner);
       ws.handleUpgrade(request, socket, head, (client) => {
         client.on("error", () => logFailure("websocket_error", id));
         try {
-          room.handleSocketConnect({ sessionId: `${sessionId}:${storeId}`, socket: client });
+          room.handleSocketConnect({
+            sessionId: `${claims.sub}:${sessionId}:${storeId}`,
+            socket: client,
+            meta: { userId: claims.sub, ...access },
+            isReadonly: access.role === "viewer",
+            objectAccess: "read",
+          });
         } catch {
           logFailure("room_connect_failed", id);
           client.close(1011);
@@ -149,6 +168,31 @@ export function createSyncServer({
       });
   });
 
+  function currentAccess(id: string, owner: string, userId: string) {
+    return owner === userId
+      ? Promise.resolve({ role: "owner" as const, accessVersion: null })
+      : boards.member(id, userId);
+  }
+
+  async function recheckMember(id: string, userId: string) {
+    const entry = rooms.entries.get(id);
+    if (!entry || userId === entry.owner) return;
+    const sessions = entry.room.getSessions().filter(({ meta }) => meta.userId === userId);
+    if (!sessions.length) return;
+    try {
+      const access = await boards.member(id, userId);
+      for (const { sessionId, meta } of sessions) {
+        if (!access) entry.room.closeSession(sessionId, "FORBIDDEN");
+        else if (access.role !== meta.role || access.accessVersion !== meta.accessVersion) {
+          entry.room.closeSession(sessionId);
+        }
+      }
+    } catch (error) {
+      for (const { sessionId } of sessions) entry.room.closeSession(sessionId);
+      throw error;
+    }
+  }
+
   async function recheckRooms() {
     await Promise.all([...rooms.entries.keys()].map((id) => rooms.exclusive(id, async () => {
       const entry = rooms.entries.get(id);
@@ -162,6 +206,12 @@ export function createSyncServer({
           rooms.close(id, "FORBIDDEN");
         } else if (!entry.room.getNumActiveSessions() && Date.now() - entry.lastAdmission >= idleMs) {
           rooms.close(id);
+        } else {
+          const users = new Set(entry.room.getSessions().map(({ meta }) => meta.userId));
+          await Promise.allSettled([...users].map((userId) => recheckMember(id, userId)))
+            .then((results) => {
+              if (results.some(({ status }) => status === "rejected")) logFailure("member_recheck_failed", id);
+            });
         }
       } catch {
         logFailure("room_authorization_recheck_failed", id);

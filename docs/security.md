@@ -18,16 +18,13 @@ Browser input is untrusted. Public Supabase key is not a secret; RLS is the boun
 
 Prompt instructions are not a security boundary; validation and isolation remain necessary. Client cancellation does not guarantee provider cancellation or no billing. Summary content is user-submitted, not authoritative evidence.
 
-## Future M4 controls
-Role checks on every mutation, read-only sync enforcement server-side, membership changes and active revocation, no broad user directory exposure, member thumbnail access policies. UI hiding alone is insufficient. Test direct API and WebSocket attempts as outsider/viewer/editor/owner.
-
 ## Operational boundaries
 
 Avoid logging WebSocket query strings because they contain short-lived tickets. A valid ticket can be replayed during its lifetime subject to the same origin and ownership checks; it is not a single-use nonce. Use TLS for public traffic and keep the internal deletion endpoint private. Periodic checks bound how long an active room can retain outdated ownership information under ordinary operation.
 
 A dashboard signed image URL grants temporary access to anyone who has that URL. Treat it as private until expiry. Summary sends supported page text to Gemini after an explicit request. The current extraction scope and limits are described in the [API reference](api.md#ai-input-and-output).
 
-## M4 Step 1 permissions
+## M4 permissions
 
 | Effective role | Read metadata | Edit canvas | Generate flowchart or notes | Summarize | Rename, delete, manage members |
 |---|---|---|---|---|---|
@@ -36,7 +33,7 @@ A dashboard signed image URL grants temporary access to anyone who has that URL.
 | Viewer | Yes | No | No | Yes | No |
 | Unrelated or signed out | No | No | No | No | No |
 
-The matrix defines the service permission model. Step 1 activates member metadata visibility and owner membership management through RLS. Shared canvas, dashboard, thumbnail and AI access remain pending. Current AI paths still admit owners only and charge the owner as requester. Step 3 must charge the verified requester for every role.
+The matrix is enforced across application endpoints, Storage RLS, and WebSocket admission. AI admission charges the verified requester’s own quota.
 
 [`resolveBoardRole`](../lib/boards/authorization.ts) uses Supabase `auth.getUser()`, an RLS-filtered board read and, for nonowners, a current membership read scoped to the verified user. [`hasBoardPermission`](../lib/boards/permissions.ts) is pure. `requireBoardPermission` denies missing boards and insufficient permissions with the same sanitized not-found response. Authorize each protected operation again when it runs.
 
@@ -44,16 +41,16 @@ The matrix defines the service permission model. Step 1 activates member metadat
 
 The helper follows Supabase guidance for breaking recursive RLS policies with a schema-qualified function outside the exposed API schema. [Supabase RLS guidance](https://supabase.com/docs/guides/database/postgres/row-level-security#avoid-recursive-policies)
 
-### Step 3 integration checklist
-
-- Keep `renameBoard` and `deleteBoard` owner-only, including owner filters at mutation time. Add shared-board discovery separately from the existing `listBoards` owner query.
-- Update `getBoard` callers deliberately. The page at `app/(editor)/boards/[boardId]/page.tsx` needs an explicit read permission check and role-aware UI. Broadening `getBoard` globally could give member access to existing owner-only integrations.
-- Change the sync-ticket issuer, `lib/canvas-sync/tickets.ts` claims, and `sync-server/server.ts` admission and live rechecks together. Enforce read-only for viewers at the WebSocket room and revoke access after membership removal or downgrade.
-- Update `lib/ai/service.ts` in both its cookie and token paths. Require generation or summary permission by operation and pass the verified requester to `acquireAIRequest`.
-- Review `app/api/boards/[boardId]/thumbnail/route.ts`, `signBoardThumbnails`, and the owner predicate in Storage RLS before expanding preview access. Keep privileged writes distinct from member reads, and gate signed dark variants through the authorized primary.
-
 ## M4 Step 2 directory and membership mutations
 
 The [member repository](../lib/board-members/repository.ts) requires `manageMembers` for every operation. It derives the requester from verified auth and passes that identity to roster and lookup RPCs that independently check ownership. The lookup accepts one trimmed, lowercased email, uses exact equality against `auth.users.email`, and treats ambiguous matches like a miss. A per-owner quota limits lookups to 10 per rolling minute and 50 per rolling day, including misses and duplicates. This limits enumeration speed. Authorized owners can still learn whether a specific address matches an account as required for sharing. Multiple owner accounts have separate quotas.
 
-The browser receives the board roster through Server Actions. It never sees the service key or receives a general directory result. Membership mutations use the cookie-authenticated client, so RLS continues to enforce ownership independently. UUIDs and roles are validated at the action and repository boundaries. The Share dialog copies the normal board URL. The existing owner-only page, AI, thumbnail, and WebSocket checks remain in effect after membership changes.
+The browser receives the board roster through Server Actions. It never sees the service key or receives a general directory result. Membership mutations use the cookie-authenticated client, so RLS continues to enforce ownership independently. UUIDs and roles are validated at the action and repository boundaries. The Share dialog copies the normal board URL. Existing authorization checks consult current membership after the change. Active sockets are invalidated separately.
+
+## Active WebSocket permissions
+
+A 60-second ticket binds user, board, role, and membership version. Every upgrade compares these claims with current Supabase state. The session key includes the verified user UUID to isolate SDK IDs supplied during the handshake. The room sets tldraw `isReadonly` for viewers and keeps the unused object-write lane read-only. The SDK discards viewer document writes even when a caller sends raw sync messages.
+
+The member update and removal repositories notify the sync server after database success. The private endpoint verifies a separate audience, target member, and current owner, then rechecks permission under the per-board queue. A role/version change forces a fresh session and ticket. Removal sends a terminal forbidden close. Other sessions and the room stay open. Periodic checks every 10 seconds cover out-of-band updates and failed notifications. Under normal scheduling, fallback takes up to roughly 16 seconds, including a 10-second interval and two lookups capped at three seconds each. Queue contention or a prior check still in progress can add delay. Database lookup failures close affected sessions. Writes accepted before invalidation remain saved, and the client reports that disconnected changes may not have reached the server.
+
+AI authorization is checked for each request before admission. Already-admitted provider work may finish after a later permission change. Thumbnail publication rechecks permission atomically with metadata publication. Previously issued signed URLs are bearer links and may remain usable for up to 120 seconds.

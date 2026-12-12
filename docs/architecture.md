@@ -14,13 +14,13 @@ flowchart LR
 ```
 
 ## Responsibilities and boundaries
-Next.js owns authentication, dashboard, board metadata, AI endpoints and ticket issuance. The sync server owns authoritative document rooms and durable canvas records. Supabase stores users, board metadata, thumbnails and AI admission state, not duplicate canvas snapshots. Browser session state (camera, selection) differs from shared document state; presence is transient.
+Next.js owns authentication, role-aware dashboard and board metadata, AI endpoints and ticket issuance. The sync server owns authoritative document rooms and durable canvas records. Supabase stores users, board metadata, thumbnails and AI admission state, not duplicate canvas snapshots. Browser session state (camera, selection) differs from shared document state; presence is transient.
 
 ## Board open sequence
-1. Authenticate via Supabase cookies; server verifies user and board ownership.
+1. Authenticate via Supabase cookies; server verifies the user and board read permission.
 2. Render editor shell and client-only tldraw component.
 3. Request a short-lived signed ticket scoped to board and user.
-4. WebSocket server validates ticket, origin and current ownership, then joins the board room.
+4. WebSocket server validates ticket, origin and current role and version, then joins the board room.
 5. Native sync exchanges document updates; SQLite persists authoritative records.
 6. Reconnection restores document state; do not equate connection status with durable save unless confirmed.
 
@@ -56,13 +56,13 @@ sequenceDiagram
     participant W as Sync server
     participant D as SQLite
     B->>N: Open board with session cookie
-    N->>P: Verify user and find owned board
+    N->>P: Verify user and find accessible board
     N-->>B: Editor shell
     B->>N: POST sync-ticket
-    N->>P: Recheck owner
+    N->>P: Verify effective role and membership version
     N-->>B: Signed board ticket
     B->>W: Upgrade at /connect/boardId
-    W->>P: Verify current owner after ticket and origin checks
+    W->>P: Compare ticket claims with current board role and version
     W->>D: Open board room storage if needed
     W-->>B: Native tldraw synchronization
     B->>W: Document edits
@@ -80,3 +80,27 @@ sequenceDiagram
 ## Membership management
 
 `EditorHeader` renders the Share dialog alongside its existing controls. [Member Server Actions](../app/%28editor%29/boards/%5BboardId%5D/member-actions.ts) dispatch to the [member repository](../lib/board-members/repository.ts). Server-only roster and email RPCs read the minimum necessary identity data from Supabase Auth. The repository uses the verified user's session for writes and revalidates the affected board after success. The dialog fetches the roster on open and after mutations. It shares no lifecycle state with the editor store or socket.
+
+## Shared board permissions
+
+The application constrains each operation through `requireBoardAccess`. The sync service independently checks Supabase and attaches verified role and identity metadata to each connection. tldraw applies viewer read-only on the server and propagates the mode to the editor. Next.js sends a signed notification after member role changes or removal. The service disconnects only sessions with changed permissions. Panning, zooming, inspection and summary tools remain available to viewers. The same SQLite room persists across admissions and revocation.
+
+```mermaid
+sequenceDiagram
+    participant O as Owner
+    participant A as Next Server Action
+    participant P as Supabase
+    participant S as Sync server
+    participant M as Member session
+    O->>A: Change role or remove member
+    A->>P: Verify manager and perform RLS mutation
+    A->>S: Signed member invalidation
+    S->>P: Read current owner and member version
+    alt Membership removed
+        S-->>M: Terminal forbidden close
+    else Role or version changed
+        S-->>M: Close affected session
+        M->>A: Request fresh sync ticket
+        M->>S: Upgrade with current claims
+    end
+```

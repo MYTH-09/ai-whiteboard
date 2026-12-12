@@ -28,6 +28,7 @@ export async function replaceBoardThumbnail(
   board: ThumbnailBoard,
   expectedVersion: string | null,
   images: ThumbnailImages | null,
+  requester: { userId: string; accessVersion: string | null },
 ) {
   if (board.thumbnail_version !== expectedVersion) return false;
 
@@ -64,14 +65,10 @@ export async function replaceBoardThumbnail(
     }
   }
 
-  const update = client.from("boards")
-    .update({ thumbnail_path: path, thumbnail_version: version })
-    .eq("id", board.id)
-    .eq("owner_id", board.owner_id);
-  const conditional = expectedVersion === null
-    ? update.is("thumbnail_version", null)
-    : update.eq("thumbnail_version", expectedVersion);
-  const { data, error } = await conditional.select("id").maybeSingle();
+  const { data, error } = await client.rpc("publish_board_thumbnail", {
+    p_board_id: board.id, p_requester_id: requester.userId, p_access_version: requester.accessVersion!,
+    p_expected_version: expectedVersion!, p_path: path!, p_version: version,
+  });
   // An ambiguous write failure may have committed. Leave the object intact for deletion cleanup.
   if (error) throw new Error("Thumbnail metadata update failed.");
   if (!data) {
@@ -88,20 +85,13 @@ export async function signBoardThumbnails(boards: Board[]) {
   if (paths.length === 0) return previews;
   try {
     const client = await createClient();
-    const { data, error } = await client.storage.from(thumbnailBucket).createSignedUrls(paths, 120);
+    const { data, error } = await client.storage.from(thumbnailBucket)
+      .createSignedUrls(paths.flatMap((path) => [path, darkPath(path)]), 120);
     if (error) throw error;
-    for (const { path, signedUrl } of data) {
-      if (path && signedUrl) previews.set(path, { light: signedUrl });
-    }
-    if (previews.size) {
-      // Only sign siblings of primary objects that passed the user's Storage RLS check.
-      const darkPaths = new Map([...previews].map(([path, preview]) => [darkPath(path), preview]));
-      const variants = await thumbnailAdmin().storage.from(thumbnailBucket)
-        .createSignedUrls([...darkPaths.keys()], 120);
-      for (const { path, signedUrl } of variants.data ?? []) {
-        const preview = path && darkPaths.get(path);
-        if (preview && signedUrl) preview.dark = signedUrl;
-      }
+    const signed = new Map(data.flatMap(({ path, signedUrl }) => path && signedUrl ? [[path, signedUrl] as const] : []));
+    for (const path of paths) {
+      const light = signed.get(path);
+      if (light) previews.set(path, { light, dark: signed.get(darkPath(path)) });
     }
   } catch {
     console.warn("[board-thumbnail] Could not sign dashboard previews.");

@@ -6,7 +6,7 @@ HTTP request/response suits CRUD. WebSocket provides a persistent bidirectional 
 Browser requests a short-lived signed ticket from Next.js. The server authenticates and checks board ownership. Sync server verifies signature, expiry, board/user scope, origin and current ownership. A room represents one authoritative board document. Multiple sessions of the owner join the same room and receive changes. Reconnect must restore state without silently dropping edits; offline editing is outside scope.
 
 ## Security
-A valid ticket proves issuance, not permanent access. Current permissions must be checked separately. Deletion closes room and periodic checks handle out-of-band removal. M4 extends this to active member revocation and read-only access. Never trust client-declared role.
+A valid ticket proves issuance, not permanent access. Current permissions must be checked separately. Deletion closes room and periodic checks handle out-of-band removal. M4 extends this to active member revocation and read-only access. See [shared permissions](M4-sharing-and-authorization.md). Never trust client-declared role.
 
 ## Scaling
 One authoritative process and persistent SQLite storage simplify consistency. Running two independent replicas for one board risks divergent state. Future scaling needs room affinity/coordination and durable shared or partitioned storage. Vercel frontend hosting is separate from persistent WebSocket hosting.

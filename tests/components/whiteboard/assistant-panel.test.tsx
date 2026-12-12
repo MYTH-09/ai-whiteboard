@@ -59,11 +59,11 @@ it("validates prompts, prevents duplicate generation and requires explicit inser
   expect(button("Inserted")).toBeDisabled();
 });
 
-it("cancels and ignores a stale response when changing modes, and blocks insertion when read-only", async () => {
+it("cancels and ignores a stale response when changing modes", async () => {
   let finish!: (response: Response) => void;
   fetchMock.mockReturnValueOnce(new Promise<Response>((resolve) => { finish = resolve; }))
     .mockResolvedValueOnce(respond({ brainstorm }));
-  render(<AssistantPanel {...props} editor={editor(true)} />);
+  render(<AssistantPanel {...props} editor={editor()} />);
   fireEvent.click(button("Support triage"));
   fireEvent.click(button("Generate flowchart"));
   const signal = fetchMock.mock.calls[0][1].signal as AbortSignal;
@@ -74,7 +74,7 @@ it("cancels and ignores a stale response when changing modes, and blocks inserti
   fireEvent.click(button("Improve onboarding"));
   fireEvent.click(button("Generate ideas"));
   expect(await screen.findByText("One idea")).toBeVisible();
-  expect(button("Insert sticky notes")).toBeDisabled();
+  expect(button("Insert sticky notes")).toBeEnabled();
   expect(mocks.insert).not.toHaveBeenCalled();
 });
 
@@ -123,4 +123,12 @@ it.each([
   expect(screen.queryByText("raw private provider message")).not.toBeInTheDocument();
   expect(button("Generate flowchart")).toBeEnabled();
   expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+it("offers only summary to a read-only editor", () => {
+  render(<AssistantPanel {...props} role="viewer" editor={editor(true)} />);
+  expect(screen.queryByRole("tab", { name: "Flowchart" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("tab", { name: "Brainstorm" })).not.toBeInTheDocument();
+  expect(button("Summarize page")).toBeEnabled();
+  expect(mocks.insert).not.toHaveBeenCalled();
 });

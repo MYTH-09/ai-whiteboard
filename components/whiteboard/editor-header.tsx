@@ -1,3 +1,4 @@
+import type { BoardRole } from "@/lib/boards/permissions";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -10,9 +11,10 @@ type EditorHeaderProps = {
   boardId: string;
   title: string;
   assistant?: ReactNode;
+  role?: BoardRole;
 };
 
-export function EditorHeader({ boardId, title, assistant }: EditorHeaderProps) {
+export function EditorHeader({ boardId, title, assistant, role = "owner" }: EditorHeaderProps) {
   return (
     <header className="relative z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b bg-card px-3 sm:px-4">
       <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -28,13 +30,14 @@ export function EditorHeader({ boardId, title, assistant }: EditorHeaderProps) {
         <div className="h-6 w-px shrink-0 bg-border" aria-hidden="true" />
 
         <div className="min-w-0">
-          <EditorBoardTitle boardId={boardId} title={title} />
+          {role === "owner" ? <EditorBoardTitle boardId={boardId} title={title} /> :
+            <h1 className="truncate text-sm font-medium">{title}</h1>}
         </div>
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
         {assistant}
-        <ShareDialog key={boardId} boardId={boardId} />
+        {role === "owner" && <ShareDialog key={boardId} boardId={boardId} />}
         <ThemeToggle />
       </div>
     </header>

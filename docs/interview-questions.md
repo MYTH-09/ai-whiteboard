@@ -4,7 +4,7 @@
 Relational metadata needs ownership queries and RLS; realtime document records need native sync semantics. SQLite is the authoritative document store, avoiding dual-write inconsistency.
 
 ## How do you prevent unauthorized WebSocket access?
-Authenticate ticket issuance, sign a short-lived board-scoped ticket, verify origin/signature/expiry and current ownership independently on sync server. M4 adds member roles and active revocation.
+Authenticate ticket issuance, sign a short-lived board-scoped ticket, verify origin/signature/expiry and current ownership independently on sync server. The current ticket includes the member role and membership version. A signed internal notification and periodic authorization checks close stale sessions.
 
 ## Why not generate SVG with Gemini?
 Semantic JSON enables validation, deterministic layout and native editable shapes. SVG would be an image-like artifact rather than individually editable bound objects.

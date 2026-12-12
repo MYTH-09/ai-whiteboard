@@ -4,7 +4,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 import { BoardContentError, parseBoardContent } from "@/lib/board-content/schema";
 import { BoardError } from "@/lib/boards/errors";
-import { findOwnedBoard } from "@/lib/boards/owned-board";
+import { requireBoardAccess } from "@/lib/boards/authorization";
+import type { BoardPermission } from "@/lib/boards/permissions";
 import { boardIdSchema } from "@/lib/boards/validation";
 import { getAIConfig } from "./config";
 import { AIError } from "./errors";
@@ -14,15 +15,9 @@ import { promptInput, type StructuredSchema } from "./schemas";
 
 type Session = { client: SupabaseClient<Database>; accessToken?: string };
 
-async function authorizeBoard(boardId: string, session?: Session) {
+async function authorizeBoard(boardId: string, permission: BoardPermission, session?: Session) {
   try {
-    if (!session) {
-      const { getBoard } = await import("@/lib/boards/repository");
-      return await getBoard(boardId);
-    }
-    const { data, error } = await session.client.auth.getUser(session.accessToken);
-    if (error || !data.user) throw new AIError("UNAUTHENTICATED");
-    return await findOwnedBoard(session.client, boardId, data.user.id);
+    return await requireBoardAccess(boardId, permission, session);
   } catch (error) {
     if (error instanceof BoardError) {
       if (error.code === "UNAUTHENTICATED") throw new AIError("UNAUTHENTICATED");
@@ -50,7 +45,7 @@ export async function generateForBoard<T>(request: {
   try {
     const board = boardIdSchema.safeParse(request.boardId);
     if (!board.success) throw new AIError("FORBIDDEN");
-    const authorized = await authorizeBoard(board.data, session);
+    const authorized = await authorizeBoard(board.data, request.operation === "summarize" ? "summarize" : "generateAI", session);
     const prompt = promptInput.safeParse(request.prompt);
     if (!prompt.success) throw new AIError("INVALID_INPUT");
     const context = "boardContent" in request
@@ -62,7 +57,7 @@ export async function generateForBoard<T>(request: {
     if (remaining <= 0) throw new AIError("TIMEOUT");
     const controller = new AbortController();
     timer = setTimeout(() => controller.abort(), remaining);
-    release = await acquireAIRequest(authorized.owner_id, config, controller.signal);
+    release = await acquireAIRequest(authorized.userId, config, controller.signal);
     const result = await requestStructured(config, { ...request, prompt: prompt.data, context }, controller.signal);
     outcome = "success";
     return result;

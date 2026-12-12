@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       board_members: {
         Row: {
+          access_version: string
           board_id: string
           created_at: string
           role: string
@@ -23,12 +24,14 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          access_version?: string
           board_id: string
           created_at?: string
           role: string
           user_id: string
         }
         Update: {
+          access_version?: string
           board_id?: string
           created_at?: string
           role?: string
@@ -104,6 +107,17 @@ export type Database = {
           status: string
           user_id: string
         }[]
+      }
+      publish_board_thumbnail: {
+        Args: {
+          p_access_version: string
+          p_board_id: string
+          p_expected_version: string
+          p_path: string
+          p_requester_id: string
+          p_version: string
+        }
+        Returns: boolean
       }
       release_ai_request: {
         Args: { p_request_id: string; p_user_id: string }

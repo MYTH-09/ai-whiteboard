@@ -1,6 +1,6 @@
 # AI Whiteboard
 
-An infinite whiteboard with editable AI-generated flowcharts and sticky notes, plus summaries of the current page. M0–M3 are implemented. Boards are owner-only and synchronize between sessions of the same owner. Cross-user sharing and production deployment are planned.
+An infinite whiteboard with editable AI-generated flowcharts and sticky notes, plus summaries of the current page. M0–M4 are implemented. Owners can share a board with registered editors and viewers. Boards synchronize across authorized sessions, with read-only access enforced for viewers. Production deployment remains planned.
 
 ## Run locally
 

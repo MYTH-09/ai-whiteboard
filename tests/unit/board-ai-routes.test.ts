@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ board: vi.fn(), rate: vi.fn(), gemini: vi.fn() }));
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/boards/repository", () => ({ getBoard: mocks.board }));
+vi.mock("@/lib/boards/authorization", () => ({ requireBoardAccess: mocks.board }));
 vi.mock("@/lib/ai/rate-limit", () => ({ acquireAIRequest: mocks.rate }));
 vi.mock("@google/genai", () => ({
   GoogleGenAI: class { models = { generateContent: mocks.gemini }; },
@@ -32,7 +32,7 @@ beforeEach(() => {
   vi.stubEnv("GEMINI_API_KEY", "fixture-key");
   vi.stubEnv("GEMINI_MODEL", "gemini-fixture");
   vi.spyOn(console, "info").mockImplementation(() => {});
-  mocks.board.mockResolvedValue({ id: boardId, owner_id: boardId });
+  mocks.board.mockResolvedValue({ userId: boardId });
   mocks.rate.mockResolvedValue(async () => {});
 });
 

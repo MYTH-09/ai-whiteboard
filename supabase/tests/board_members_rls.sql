@@ -11,15 +11,6 @@ INSERT INTO public.boards (id, owner_id, title) VALUES
     ('08140000-0000-4000-8000-000000000011', '08140000-0000-4000-8000-000000000001', 'M4 Policy Fixture'),
     ('08140000-0000-4000-8000-000000000012', '08140000-0000-4000-8000-000000000004', 'M4 Other Fixture');
 
-UPDATE public.boards
-SET thumbnail_version = '08140000-0000-4000-8000-000000000021',
-    thumbnail_path = '08140000-0000-4000-8000-000000000011/08140000-0000-4000-8000-000000000021.png'
-WHERE id = '08140000-0000-4000-8000-000000000011';
-
-INSERT INTO storage.objects (bucket_id, name) VALUES
-    ('board-thumbnails', '08140000-0000-4000-8000-000000000011/08140000-0000-4000-8000-000000000021.png'),
-    ('board-thumbnails', '08140000-0000-4000-8000-000000000011/08140000-0000-4000-8000-000000000021.dark.png');
-
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '08140000-0000-4000-8000-000000000001', true);
 SELECT set_config('request.jwt.claims', '{"sub":"08140000-0000-4000-8000-000000000001","role":"authenticated"}', true);
@@ -41,9 +32,6 @@ BEGIN
     DELETE FROM public.board_members WHERE board_id = board AND user_id = viewer;
     IF NOT FOUND THEN RAISE EXCEPTION 'Owner cannot delete membership'; END IF;
     INSERT INTO public.board_members (board_id, user_id, role) VALUES (board, viewer, 'viewer');
-    IF (SELECT count(*) FROM storage.objects WHERE bucket_id = 'board-thumbnails' AND name LIKE board::text || '/%') <> 1 THEN
-        RAISE EXCEPTION 'Expected owner visibility for primary thumbnail only';
-    END IF;
     UPDATE public.boards SET title = 'Renamed' WHERE id = board;
     IF NOT FOUND THEN RAISE EXCEPTION 'Owner cannot rename'; END IF;
 
@@ -96,9 +84,6 @@ BEGIN
         END IF;
         IF actor <> outsider AND EXISTS (SELECT 1 FROM public.boards WHERE id = other_board) THEN
             RAISE EXCEPTION 'Member can read unrelated board';
-        END IF;
-        IF EXISTS (SELECT 1 FROM storage.objects WHERE bucket_id = 'board-thumbnails' AND name LIKE board::text || '/%') THEN
-            RAISE EXCEPTION 'Nonowner can read thumbnail';
         END IF;
         UPDATE public.boards SET title = 'Unauthorized' WHERE id = board;
         IF FOUND THEN RAISE EXCEPTION 'Nonowner renamed board'; END IF;

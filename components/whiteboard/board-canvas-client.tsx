@@ -25,7 +25,7 @@ function AssistantEditorBridge() {
   return null;
 }
 
-function CanvasPreferences({ readOnly }: { readOnly?: boolean }) {
+function CanvasPreferences({ forceReadOnly }: { forceReadOnly?: boolean }) {
   const editor = useEditor();
   const { resolvedTheme } = useTheme();
 
@@ -36,11 +36,8 @@ function CanvasPreferences({ readOnly }: { readOnly?: boolean }) {
   }, [editor, resolvedTheme]);
 
   useLayoutEffect(() => {
-    if (readOnly === undefined || editor.getIsReadonly() === readOnly) return;
-    editor.cancel();
-    editor.setCurrentTool("select");
-    editor.updateInstanceState({ isReadonly: readOnly });
-  }, [editor, readOnly]);
+    if (forceReadOnly) editor.updateInstanceState({ isReadonly: true });
+  }, [editor, forceReadOnly]);
 
   return null;
 }
@@ -81,15 +78,12 @@ const canvasComponents = {
   StylePanel: MobileCanvasStylePanel,
 };
 
-function BoardCanvasEditor({
-  store,
-  boardId,
-  readOnly,
-}: {
-  store: TLStore;
-  boardId: string;
-  readOnly?: boolean;
-}) {
+function EditableThumbnail({ boardId }: { boardId: string }) {
+  const readOnly = useReadonly();
+  return readOnly ? null : <BoardThumbnail boardId={boardId} />;
+}
+
+function BoardCanvasEditor({ store, boardId, readOnly }: { store: TLStore; boardId: string; readOnly?: boolean }) {
   return (
     <Tldraw
       store={store}
@@ -98,16 +92,13 @@ function BoardCanvasEditor({
       onMount={configureCanvasContent}
     >
       <AssistantEditorBridge />
-      <CanvasPreferences readOnly={readOnly} />
-      {!readOnly && <BoardThumbnail boardId={boardId} />}
+      <CanvasPreferences forceReadOnly={readOnly} />
+      <EditableThumbnail boardId={boardId} />
     </Tldraw>
   );
 }
 
-type BoardCanvasClientProps = {
-  boardId: string;
-  readOnly?: boolean;
-};
+type BoardCanvasClientProps = { boardId: string; readOnly?: boolean };
 
 function CanvasConnectionError({ denied }: { denied: boolean }) {
   return (
@@ -159,7 +150,7 @@ function ConnectedCanvas({
       <p role="status" className="shrink-0 border-t bg-card px-3 py-1 text-xs text-muted-foreground sm:px-4">
         {connection.connectionStatus === "online"
           ? "Connected"
-          : "Disconnected · Reconnecting. Keep this tab open to retry pending changes."}
+          : "Disconnected · Reconnecting. Changes may not have reached the server."}
       </p>
     </div>
   );

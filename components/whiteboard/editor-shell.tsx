@@ -5,6 +5,7 @@ import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "r
 import { Sparkles } from "lucide-react";
 import type { Editor } from "tldraw";
 
+import type { BoardRole } from "@/lib/boards/permissions";
 import { Button } from "@/components/ui/button";
 import { RegisterAssistantEditor } from "./ai/editor-context";
 import { EditorHeader } from "./editor-header";
@@ -27,9 +28,10 @@ type EditorShellProps = {
   boardId: string;
   title: string;
   children: ReactNode;
+  role?: BoardRole;
 };
 
-export function EditorShell({ boardId, title, children }: EditorShellProps) {
+export function EditorShell({ boardId, title, children, role = "owner" }: EditorShellProps) {
   const [editor, setEditor] = useState<Editor | null>(null);
   const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, serverDesktop);
   const viewport = desktop ? "desktop" : "mobile";
@@ -45,7 +47,7 @@ export function EditorShell({ boardId, title, children }: EditorShellProps) {
   return (
     <RegisterAssistantEditor.Provider value={setEditor}>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <EditorHeader boardId={boardId} title={title} assistant={
+        <EditorHeader boardId={boardId} title={title} role={role} assistant={
           <Button
             ref={trigger}
             variant="outline"
@@ -73,6 +75,7 @@ export function EditorShell({ boardId, title, children }: EditorShellProps) {
               boardId={boardId}
               title={title}
               editor={editor}
+              role={role}
               open={open}
               mobile={!desktop}
               focusOnOpen={override === true}

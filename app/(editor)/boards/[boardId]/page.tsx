@@ -37,10 +37,10 @@ async function BoardContent({ params }: BoardPageProps) {
     notFound();
   }
 
-  let board;
+  let access;
 
   try {
-    board = await getBoard(validation.data);
+    access = await getBoard(validation.data);
   } catch (error) {
     if (error instanceof BoardError) {
       if (error.code === "UNAUTHENTICATED") {
@@ -55,8 +55,9 @@ async function BoardContent({ params }: BoardPageProps) {
     throw error;
   }
 
+  const { board, role } = access;
   return (
-    <EditorShell boardId={board.id} title={board.title}>
+    <EditorShell boardId={board.id} title={board.title} role={role}>
       <BoardCanvas boardId={board.id} />
     </EditorShell>
   );

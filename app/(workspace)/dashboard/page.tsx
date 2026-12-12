@@ -34,6 +34,17 @@ async function DashboardContent() {
 
   const thumbnails = await signBoardThumbnails(boards);
 
+  const cards = boards.map((board) => ({
+    id: board.id,
+    title: board.title,
+    role: board.role,
+    updated_at: board.updated_at,
+    thumbnailUrl: board.thumbnail_path ? thumbnails.get(board.thumbnail_path)?.light : undefined,
+    darkThumbnailUrl: board.thumbnail_path ? thumbnails.get(board.thumbnail_path)?.dark : undefined,
+  }));
+  const owned = cards.filter(({ role }) => role === "owner");
+  const shared = cards.filter(({ role }) => role !== "owner");
+
   return (
     <section className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -51,13 +62,18 @@ async function DashboardContent() {
       {boards.length === 0 ? (
         <EmptyState action={<CreateBoardButton label="Create board" />} />
       ) : (
-        <BoardGrid boards={boards.map((board) => ({
-          id: board.id,
-          title: board.title,
-          updated_at: board.updated_at,
-          thumbnailUrl: board.thumbnail_path ? thumbnails.get(board.thumbnail_path)?.light : undefined,
-          darkThumbnailUrl: board.thumbnail_path ? thumbnails.get(board.thumbnail_path)?.dark : undefined,
-        }))} />
+        <div className="space-y-8">
+          <section aria-labelledby="owned-boards" className="space-y-3">
+            <h2 id="owned-boards" className="text-lg font-semibold">Owned by you</h2>
+            {owned.length ? <BoardGrid boards={owned} /> :
+              <p className="text-sm text-muted-foreground">You haven’t created any boards yet.</p>}
+          </section>
+          <section aria-labelledby="shared-boards" className="space-y-3">
+            <h2 id="shared-boards" className="text-lg font-semibold">Shared with you</h2>
+            {shared.length ? <BoardGrid boards={shared} /> :
+              <p className="text-sm text-muted-foreground">No boards have been shared with you yet.</p>}
+          </section>
+        </div>
       )}
     </section>
   );

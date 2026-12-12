@@ -1,7 +1,7 @@
 import { revalidatePath } from "next/cache";
 
 import { BoardError } from "@/lib/boards/errors";
-import { getBoard } from "@/lib/boards/repository";
+import { requireBoardAccess } from "@/lib/boards/authorization";
 import { boardIdSchema } from "@/lib/boards/validation";
 import { replaceBoardThumbnail, type ThumbnailImage, type ThumbnailImages } from "@/lib/board-thumbnails/repository";
 import { maxThumbnailBytes } from "@/lib/board-thumbnails/storage";
@@ -22,7 +22,7 @@ function failure(error: unknown) {
 
 export async function GET(_request: Request, { params }: Context) {
   try {
-    const board = await getBoard((await params).boardId);
+    const { board } = await requireBoardAccess((await params).boardId, "read");
     return Response.json({ version: board.thumbnail_version }, { headers });
   } catch (error) {
     return failure(error);
@@ -67,7 +67,8 @@ function parseImage(bytes: Uint8Array<ArrayBuffer> | null, mime: string): Thumbn
 
 async function update(request: Request, { params }: Context) {
   try {
-    const board = await getBoard((await params).boardId);
+    const access = await requireBoardAccess((await params).boardId, "editCanvas");
+    const { board } = access;
     const version = request.headers.get("x-thumbnail-version");
     const expected = version === "none" ? null : boardIdSchema.safeParse(version);
     if (expected && !expected.success) return new Response(null, { status: 400, headers });
@@ -105,7 +106,7 @@ async function update(request: Request, { params }: Context) {
       }
     }
 
-    if (!(await replaceBoardThumbnail(board, expectedVersion, images))) {
+    if (!(await replaceBoardThumbnail(board, expectedVersion, images, access))) {
       return new Response(null, { status: 409, headers });
     }
     revalidatePath("/dashboard");

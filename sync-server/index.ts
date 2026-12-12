@@ -56,6 +56,14 @@ const { server, stop } = createSyncServer({
       if (error) throw new Error("Board lookup failed.");
       return data?.owner_id ?? null;
     },
+    async member(boardId, userId) {
+      const { data, error } = await supabase.from("board_members")
+        .select("role, access_version").eq("board_id", boardId).eq("user_id", userId)
+        .abortSignal(AbortSignal.timeout(3_000)).maybeSingle();
+      if (error) throw new Error("Board member lookup failed.");
+      if (!data || (data.role !== "editor" && data.role !== "viewer")) return null;
+      return { role: data.role, accessVersion: data.access_version };
+    },
     async deleteOwned(boardId, owner) {
       const { data, error } = await supabase.from("boards")
         .delete().eq("id", boardId).eq("owner_id", owner).select("id")

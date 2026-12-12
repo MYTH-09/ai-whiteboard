@@ -130,4 +130,4 @@ A private Storage bucket keeps image bytes out of board rows. Versioned paths an
 
 Ownership stays in `boards.owner_id`. Membership adds one row per board and user, with editor/viewer authority and foreign-key cleanup. The alternative of storing owners in the membership table would introduce two sources of truth or require rewriting owner-only operations and backfilling every board. The migration rejects redundant owner rows and makes ownership immutable.
 
-Board SELECT can see owner or member rows. A narrow private membership predicate breaks RLS recursion. Existing service boundaries continue to filter for ownership until WebSocket authorization, AI quota attribution and thumbnail access are updated together. See the [permission matrix and integration checklist](security.md#m4-step-1-permissions).
+Board SELECT can see owner or member rows. A narrow private membership predicate breaks RLS recursion. M4 Step 3 coordinates current membership checks across ticket issuance, WebSocket admission, AI quota attribution and thumbnail access. See the [permission matrix](security.md#m4-permissions).

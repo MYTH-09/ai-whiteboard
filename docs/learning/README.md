@@ -7,4 +7,6 @@ Start with the runnable application and follow one user action through the layer
 3. M2 · [Editor](M2-whiteboard-editor.md), [Realtime sync](M2-realtime-sync.md), [Persistence and thumbnails](M2-persistence.md).
 4. M3 · [AI infrastructure](M3-ai-infrastructure.md), [Flowcharts](M3-flowchart-generation.md), [Brainstorming](M3-brainstorming.md), [Summarization](M3-board-summarization.md), [AI interface](M3-ai-interface.md).
 
+5. [M4 · Sharing and authorization](M4-sharing-and-authorization.md) — roles, database policies, socket read-only and revocation.
+
 Use the [command reference](../commands.md) when revisiting the project, then try the [interview questions](../interview-questions.md).

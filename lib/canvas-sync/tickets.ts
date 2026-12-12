@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 import { z } from "zod";
+import type { BoardRole } from "../boards/permissions";
 
 const issuer = "ai-whiteboard";
 const algorithm = "HS256";
@@ -7,13 +8,16 @@ const lifetime = 60;
 const claimsSchema = z.object({
   sub: z.uuid(),
   boardId: z.uuid(),
-  role: z.literal("owner"),
+  role: z.enum(["owner", "editor", "viewer"]),
+  accessVersion: z.uuid().nullable(),
+  memberId: z.uuid().optional(),
   exp: z.number().int(),
 });
 
 export const connectAudience = "canvas-sync:connect";
 export const deleteAudience = "canvas-sync:delete";
-type Audience = typeof connectAudience | typeof deleteAudience;
+export const memberAudience = "canvas-sync:member";
+export type BoardTicketAudience = typeof connectAudience | typeof deleteAudience | typeof memberAudience;
 
 export function ticketKey(secret: string | undefined) {
   const key = new TextEncoder().encode(secret);
@@ -23,11 +27,12 @@ export function ticketKey(secret: string | undefined) {
 
 export async function signBoardTicket(
   key: Uint8Array,
-  audience: Audience,
+  audience: BoardTicketAudience,
   userId: string,
   boardId: string,
+  access: { role: BoardRole; accessVersion: string | null; memberId?: string } = { role: "owner", accessVersion: null },
 ) {
-  return new SignJWT({ boardId, role: "owner" })
+  return new SignJWT({ boardId, ...access })
     .setProtectedHeader({ alg: algorithm, typ: "JWT" })
     .setIssuer(issuer)
     .setAudience(audience)
@@ -39,7 +44,7 @@ export async function signBoardTicket(
 
 export async function verifyBoardTicket(
   key: Uint8Array,
-  audience: Audience,
+  audience: BoardTicketAudience,
   ticket: string,
   boardId: string,
 ) {
@@ -53,5 +58,10 @@ export async function verifyBoardTicket(
   });
   const claims = claimsSchema.parse(payload);
   if (claims.boardId !== boardId) throw new Error("Board ticket scope mismatch.");
+  if ((claims.role === "owner") !== (claims.accessVersion === null) ||
+      (audience !== connectAudience && claims.role !== "owner") ||
+      (audience === memberAudience) !== Boolean(claims.memberId)) {
+    throw new Error("Invalid board ticket claims.");
+  }
   return claims;
 }

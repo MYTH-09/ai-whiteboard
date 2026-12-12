@@ -1,5 +1,5 @@
 import { BoardError } from "@/lib/boards/errors";
-import { getBoard } from "@/lib/boards/repository";
+import { requireBoardAccess } from "@/lib/boards/authorization";
 import { connectAudience, signBoardTicket, ticketKey } from "@/lib/canvas-sync/tickets";
 
 const headers = { "Cache-Control": "private, no-store" };
@@ -10,12 +10,13 @@ export async function POST(
 ) {
   try {
     const { boardId } = await params;
-    const board = await getBoard(boardId);
+    const { board, userId, role, accessVersion } = await requireBoardAccess(boardId, "read");
     const ticket = await signBoardTicket(
       ticketKey(process.env.SYNC_TICKET_SECRET),
       connectAudience,
-      board.owner_id,
+      userId,
       board.id,
+      { role, accessVersion },
     );
     return Response.json({ ticket }, { headers });
   } catch (error) {

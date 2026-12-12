@@ -3,6 +3,7 @@ import "server-only";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 import { requireBoardPermission } from "@/lib/boards/authorization";
+import { invalidateSyncedMember } from "@/lib/canvas-sync/server";
 import { BoardError } from "@/lib/boards/errors";
 import { boardIdSchema } from "@/lib/boards/validation";
 import { createClient } from "@/lib/supabase/server";
@@ -77,6 +78,7 @@ export async function updateBoardMember(input: unknown) {
     .eq("board_id", boardId).eq("user_id", userId).select("user_id").maybeSingle();
   if (error) throw unavailable();
   if (!data) throw new MemberError("This person no longer has access.");
+  await invalidateSyncedMember(boardId, requester.userId, userId);
 }
 
 export async function removeBoardMember(input: unknown) {
@@ -88,4 +90,5 @@ export async function removeBoardMember(input: unknown) {
     .eq("board_id", boardId).eq("user_id", userId).select("user_id").maybeSingle();
   if (error) throw unavailable();
   if (!data) throw new MemberError("This person no longer has access.");
+  await invalidateSyncedMember(boardId, requester.userId, userId);
 }

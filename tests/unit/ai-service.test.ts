@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   generate: vi.fn(), board: vi.fn(), acquire: vi.fn(), release: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/boards/repository", () => ({ getBoard: mocks.board }));
+vi.mock("@/lib/boards/authorization", () => ({ requireBoardAccess: mocks.board }));
 vi.mock("@/lib/ai/rate-limit", () => ({ acquireAIRequest: mocks.acquire }));
 vi.mock("@google/genai", () => ({
   GoogleGenAI: class { models = { generateContent: mocks.generate }; },
@@ -33,7 +33,7 @@ beforeEach(() => {
   vi.stubEnv("GEMINI_MODEL", "gemini-test");
   vi.stubEnv("AI_TIMEOUT_MS", "1000");
   vi.spyOn(console, "info").mockImplementation(() => {});
-  mocks.board.mockResolvedValue({ id: request.boardId, owner_id: request.boardId });
+  mocks.board.mockResolvedValue({ userId: request.boardId });
   mocks.acquire.mockResolvedValue(mocks.release);
   mocks.release.mockResolvedValue(undefined);
 });

@@ -38,7 +38,7 @@ export function ShareDialog({ boardId }: { boardId: string }) {
         <DialogHeader className="pr-8">
           <DialogTitle>Share board</DialogTitle>
           <DialogDescription>
-            Manage access for registered accounts. Members can open the canvas once shared access is enabled.
+            Manage access for registered accounts.
           </DialogDescription>
         </DialogHeader>
         {open && <ShareContent key={boardId} boardId={boardId} busyRef={busyRef} />}
@@ -171,8 +171,8 @@ function ShareContent({ boardId, busyRef }: { boardId: string; busyRef: RefObjec
                           void mutate(() => updateMemberAction({ boardId, userId: member.userId, role: value }), "Role updated.");
                         }
                       }}>
-                        <DropdownMenuRadioItem value="editor">Editor</DropdownMenuRadioItem>
-                        <DropdownMenuRadioItem value="viewer">Viewer</DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value="editor" closeOnClick>Editor</DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value="viewer" closeOnClick>Viewer</DropdownMenuRadioItem>
                       </DropdownMenuRadioGroup>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem variant="destructive" onClick={() => setRemoving(member)}>Remove access</DropdownMenuItem>
@@ -188,7 +188,7 @@ function ShareContent({ boardId, busyRef }: { boardId: string; busyRef: RefObjec
 
       <div className="flex items-start gap-2 rounded-lg border bg-muted/40 p-3">
         <LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-        <div><p className="font-medium">Restricted access</p><p className="text-muted-foreground">The link does not grant access. The canvas is currently owner-only.</p></div>
+        <div><p className="font-medium">Restricted access</p><p className="text-muted-foreground">Only the board owner and people listed here can open this board.</p></div>
       </div>
       {notice && <p role={notice.error ? "alert" : "status"} className={notice.error ? "text-destructive" : "text-muted-foreground"}>{notice.text}</p>}
       <div className="flex flex-wrap justify-between gap-2">

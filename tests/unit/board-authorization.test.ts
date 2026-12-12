@@ -1,8 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resolveBoardRole, requireBoardPermission } from "@/lib/boards/authorization";
 import { hasBoardPermission, type BoardPermission, type BoardRole } from "@/lib/boards/permissions";
 import { POST as issueTicket } from "@/app/api/boards/[boardId]/sync-ticket/route";
-import { GET as getThumbnail } from "@/app/api/boards/[boardId]/thumbnail/route";
+import { verifyBoardTicket, connectAudience, ticketKey } from "@/lib/canvas-sync/tickets";
+import { POST as summarize } from "@/app/api/boards/[boardId]/ai/summarize/route";
+import { GET as getThumbnail, DELETE as clearThumbnail } from "@/app/api/boards/[boardId]/thumbnail/route";
 import { POST as generateFlowchart } from "@/app/api/boards/[boardId]/ai/flowchart/route";
 
 const mocks = vi.hoisted(() => ({
@@ -36,7 +38,7 @@ function session(role: BoardRole | null, options: { signedOut?: boolean; boardQu
         expect(table).toBe("board_members");
         expect(filters.get("board_id")).toBe(boardId);
         expect(filters.get("user_id")).toBe(userId);
-        return { data: { role }, error: null };
+        return { data: { role, access_version: boardId }, error: null };
       },
     };
   });
@@ -91,18 +93,36 @@ describe("board roles", () => {
   });
 });
 
-it.each(["editor", "viewer"] as const)("keeps application integrations owner-only for a visible %s board", async (role) => {
+afterEach(() => vi.unstubAllEnvs());
+
+it.each(["owner", "editor", "viewer", null] as const)("enforces cross-layer permissions and requester quotas for %s", async (role) => {
   session(role);
+  const key = "test-key-for-member-sync-authorization";
+  vi.stubEnv("SYNC_TICKET_SECRET", key);
+  vi.stubEnv("GEMINI_API_KEY", "fixture-key");
+  vi.stubEnv("GEMINI_MODEL", "gemini-fixture");
+  mocks.rateLimit.mockResolvedValue(vi.fn().mockResolvedValue(undefined));
+  mocks.provider.mockResolvedValue({ result: "fixture" });
   const context = { params: Promise.resolve({ boardId }) };
-  const request = new Request("http://localhost/api/boards/test", {
-    method: "POST",
-    body: JSON.stringify({ prompt: "A small workflow" }),
-  });
-  expect((await issueTicket(request, context)).status).toBe(404);
-  expect((await getThumbnail(request, context)).status).toBe(404);
-  const response = await generateFlowchart(request, context);
-  expect(response.status).toBe(403);
-  expect((await response.json()).error.code).toBe("FORBIDDEN");
-  expect(mocks.rateLimit).not.toHaveBeenCalled();
-  expect(mocks.provider).not.toHaveBeenCalled();
+  const url = "http://localhost/api/boards/test";
+  const request = (body: unknown) => new Request(url, { method: "POST", body: JSON.stringify(body) });
+  const ticket = await issueTicket(request({ role: "owner", userId: ownerId }), context);
+  expect(ticket.status).toBe(role ? 200 : 404);
+  if (role) {
+    const { ticket: value } = await ticket.json();
+    await expect(verifyBoardTicket(ticketKey(key), connectAudience, value, boardId)).resolves.toMatchObject({
+      sub: role === "owner" ? ownerId : memberId, role, accessVersion: role === "owner" ? null : boardId,
+    });
+  }
+  expect((await getThumbnail(request({}), context)).status).toBe(role ? 200 : 404);
+  if (!role || role === "viewer") {
+    expect((await clearThumbnail(new Request(url, { method: "DELETE" }), context)).status).toBe(404);
+  }
+
+  const mayGenerate = role === "owner" || role === "editor";
+  expect((await generateFlowchart(request({ prompt: "A small workflow" }), context)).status).toBe(mayGenerate ? 200 : 403);
+  const content = { title: "Test", elements: [{ id: "e1", type: "text", text: "A task" }], relationships: [] };
+  expect((await summarize(request({ content }), context)).status).toBe(role ? 200 : 403);
+  expect(mocks.rateLimit).toHaveBeenCalledTimes(role ? (mayGenerate ? 2 : 1) : 0);
+  for (const [id] of mocks.rateLimit.mock.calls) expect(id).toBe(role === "owner" ? ownerId : memberId);
 });

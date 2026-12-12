@@ -92,7 +92,7 @@ beforeEach(() => {
   });
 
   mocks.order.mockResolvedValue({
-    data: [board],
+    data: [{ ...board, board_members: [] }],
     error: null,
   });
 });
@@ -145,16 +145,22 @@ describe("createBoard", () => {
 });
 
 describe("listBoards", () => {
-  it("retrieves boards belonging to the user", async () => {
+  it("classifies owned and shared boards and omits rows without a current role", async () => {
+    const memberBoard = { ...board, id: userId, owner_id: boardId };
+    mocks.order.mockResolvedValue({ data: [
+      { ...board, board_members: [] },
+      { ...memberBoard, board_members: [{ role: "editor" }] },
+      { ...memberBoard, board_members: [] },
+    ], error: null });
     const result = await listBoards();
 
-    expect(mocks.eq).toHaveBeenCalledWith("owner_id", userId);
+    expect(mocks.eq).toHaveBeenCalledWith("board_members.user_id", userId);
 
     expect(mocks.order).toHaveBeenCalledWith("updated_at", {
       ascending: false,
     });
 
-    expect(result).toEqual([board]);
+    expect(result).toEqual([{ ...board, role: "owner" }, { ...memberBoard, role: "editor" }]);
   });
 
   it("returns an empty array when no boards exist", async () => {
@@ -168,14 +174,12 @@ describe("listBoards", () => {
 });
 
 describe("getBoard", () => {
-  it("retrieves a board using ID and owner", async () => {
+  it("retrieves a board and verified role using its ID", async () => {
     const result = await getBoard(boardId);
 
     expect(mocks.eq).toHaveBeenCalledWith("id", boardId);
 
-    expect(mocks.eq).toHaveBeenCalledWith("owner_id", userId);
-
-    expect(result).toEqual(board);
+    expect(result).toEqual({ board, userId, role: "owner", accessVersion: null });
   });
 
   it("rejects invalid board IDs", async () => {
@@ -245,7 +249,6 @@ describe("deleteBoard", () => {
     await deleteBoard(boardId);
 
     expect(mocks.eq).toHaveBeenCalledWith("id", boardId);
-    expect(mocks.eq).toHaveBeenCalledWith("owner_id", userId);
     expect(mocks.deleteSyncedBoard).toHaveBeenCalledWith(boardId, userId);
   });
 

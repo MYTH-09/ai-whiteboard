@@ -1,6 +1,6 @@
 # API reference
 
-Board route handlers live under [`app/api/boards/[boardId]/`](../app/api/boards/%5BboardId%5D/). Board requests use Supabase session cookies and require ownership. `boardId` is a UUID. Board CRUD uses Server Actions in [dashboard/actions.ts](../app/%28workspace%29/dashboard/actions.ts), including `createBoardAction`, `renameBoardAction`, and `deleteBoardAction`.
+Board route handlers live under [`app/api/boards/[boardId]/`](../app/api/boards/%5BboardId%5D/). Board requests use Supabase session cookies. Owners, editors and viewers can read board metadata, obtain sync tickets and summarize. Flowchart, brainstorming and thumbnail writes require owner or editor. Owner-only management uses Server Actions. `boardId` is a UUID. Board CRUD uses Server Actions in [dashboard/actions.ts](../app/%28workspace%29/dashboard/actions.ts), including `createBoardAction`, `renameBoardAction`, and `deleteBoardAction`.
 
 | Method and path | Request | Success |
 |---|---|---|
@@ -33,4 +33,10 @@ AI failures use `{"error":{"code":"…","message":"…"}}`. See [http.ts](../lib
 | 502 / 504 | `INVALID_RESPONSE` / `TIMEOUT` |
 | 503 | `NOT_CONFIGURED`, `QUOTA_EXHAUSTED`, `MODEL_UNAVAILABLE`, `UNAVAILABLE` |
 
-Default admission is 5 requests per rolling minute, 30 per rolling day, and 1 concurrent request per user. The default generation deadline is 30 seconds. The server retries only selected transient provider failures once. AI responses carry data and do not insert shapes.
+Admission charges the verified requester. Default admission is 5 requests per rolling minute, 30 per rolling day, and 1 concurrent request per user. The default generation deadline is 30 seconds. The server retries only selected transient provider failures once. AI responses carry data and do not insert shapes.
+
+## Internal sync control
+
+The browser obtains a fresh ticket through the board-scoped sync-ticket POST. The WebSocket server checks the current role and membership version on the upgrade. Only privileged Next.js requests with an audience- and member-scoped owner ticket can call `POST /internal/boards/<boardId>/members/<memberId>`. Successful rechecks return 204. Unauthorized or mis-scoped tickets return 401, missing/current-owner mismatches return 404, and service errors return 503.
+
+Thumbnail version reads allow any board role. A write rechecks membership and its version at publication. A viewer or inaccessible board fails the initial check with 404. A concurrent version or permission conflict during publication returns 409. Dashboard signed image URLs last 120 seconds.
