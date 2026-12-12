@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { LayoutGrid } from "lucide-react";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 export default function AuthLayout({
     children,
@@ -9,6 +10,9 @@ export default function AuthLayout({
 }) {
     return (
         <main className="flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-12">
+            <div className="absolute right-4 top-4">
+                <ThemeToggle />
+            </div>
             <div className="w-full max-w-sm">
                 <Link
                     href="/"
