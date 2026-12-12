@@ -4,6 +4,7 @@ import { BoardCard } from "./board-card";
 
 type DashboardBoard = Pick<Board, "id" | "title" | "updated_at"> & {
   thumbnailUrl?: string;
+  darkThumbnailUrl?: string;
 };
 
 export function BoardGrid({ boards }: { boards: DashboardBoard[] }) {
@@ -16,6 +17,7 @@ export function BoardGrid({ boards }: { boards: DashboardBoard[] }) {
           title={board.title}
           updatedAt={board.updated_at}
           thumbnailUrl={board.thumbnailUrl}
+          darkThumbnailUrl={board.darkThumbnailUrl}
           actions={<BoardActionsMenu boardId={board.id} title={board.title} />}
         />
       ))}

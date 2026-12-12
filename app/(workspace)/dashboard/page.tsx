@@ -55,7 +55,8 @@ async function DashboardContent() {
           id: board.id,
           title: board.title,
           updated_at: board.updated_at,
-          thumbnailUrl: board.thumbnail_path ? thumbnails.get(board.thumbnail_path) : undefined,
+          thumbnailUrl: board.thumbnail_path ? thumbnails.get(board.thumbnail_path)?.light : undefined,
+          darkThumbnailUrl: board.thumbnail_path ? thumbnails.get(board.thumbnail_path)?.dark : undefined,
         }))} />
       )}
     </section>

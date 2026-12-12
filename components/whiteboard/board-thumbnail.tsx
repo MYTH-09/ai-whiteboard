@@ -26,19 +26,23 @@ async function renderThumbnail(editor: Editor, ids: ReturnType<typeof firstPageC
   const options = {
     bounds,
     background: true,
-    darkMode: false,
     padding,
     pixelRatio: 1,
     scale: Math.min(640 / (bounds.w + padding * 2), 360 / (bounds.h + padding * 2)),
   };
-  try {
-    const { blob } = await editor.toImage(ids, { ...options, format: "webp", quality: 0.76 });
-    if (blob.type === "image/webp") return blob;
-    if (blob.type === "image/png") return blob;
-  } catch {
-    // Try PNG if the browser cannot encode WebP.
+  const pair = async (format: "webp" | "png") => {
+    const light = await editor.toImage(ids, { ...options, format, darkMode: false, quality: 0.76 });
+    const dark = await editor.toImage(ids, { ...options, format, darkMode: true, quality: 0.76 });
+    return { light: light.blob, dark: dark.blob };
+  };
+  let images = await pair("webp").catch(() => null);
+  if (images?.light.type !== "image/webp" || images.dark.type !== "image/webp") {
+    images = await pair("png");
   }
-  return (await editor.toImage(ids, { ...options, format: "png" })).blob;
+  const form = new FormData();
+  form.set("light", images.light);
+  form.set("dark", images.dark);
+  return form;
 }
 
 export function BoardThumbnail({ boardId }: { boardId: string }) {
@@ -71,7 +75,6 @@ export function BoardThumbnail({ boardId }: { boardId: string }) {
         method: image ? "PUT" : "DELETE",
         headers: {
           "x-thumbnail-version": version ?? "none",
-          ...(image ? { "Content-Type": image.type } : {}),
         },
         body: image,
         signal: requestSignal,

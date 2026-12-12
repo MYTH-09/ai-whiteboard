@@ -50,7 +50,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      acquire_ai_request: {
+        Args: {
+          p_concurrent_limit: number
+          p_day_limit: number
+          p_lease_ms: number
+          p_minute_limit: number
+          p_user_id: string
+        }
+        Returns: string
+      }
+      release_ai_request: {
+        Args: { p_request_id: string; p_user_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never

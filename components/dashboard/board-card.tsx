@@ -10,6 +10,7 @@ type BoardCardProps = {
   title: string;
   updatedAt: string;
   thumbnailUrl?: string | null;
+  darkThumbnailUrl?: string;
   actions?: ReactNode;
 };
 
@@ -18,6 +19,7 @@ export function BoardCard({
   title,
   updatedAt,
   thumbnailUrl,
+  darkThumbnailUrl,
   actions,
 }: BoardCardProps) {
   const formattedDate = new Intl.DateTimeFormat("en-IN", {
@@ -35,7 +37,7 @@ export function BoardCard({
       >
         <Card className="gap-0 overflow-hidden p-0 shadow-none transition-colors hover:border-ring">
           <div className="relative flex aspect-video items-center justify-center overflow-hidden border-b bg-muted">
-            <BoardPreview title={title} url={thumbnailUrl} />
+            <BoardPreview title={title} url={thumbnailUrl} darkUrl={darkThumbnailUrl} />
           </div>
 
           <CardContent className={`space-y-1 p-4 ${actions ? "pr-12" : ""}`}>

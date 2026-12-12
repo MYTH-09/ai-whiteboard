@@ -3,6 +3,7 @@ import "server-only";
 import { deleteSyncedBoard } from "@/lib/canvas-sync/server";
 import { createClient } from "@/lib/supabase/server";
 
+import { findOwnedBoard } from "./owned-board";
 import { BoardError } from "./errors";
 import type { Board } from "./types";
 import { boardIdSchema, boardTitleSchema } from "./validation";
@@ -96,24 +97,7 @@ export async function getBoard(boardId: string): Promise<Board> {
 
   const { supabase, user } = await getAuthenticatedClient();
 
-  const { data, error } = await supabase
-    .from("boards")
-    .select("*")
-    .eq("id", validId)
-    .eq("owner_id", user.id)
-    .maybeSingle();
-
-  if (error) {
-    console.error("[boards:get]", error.code);
-
-    throw new BoardError("DATABASE_ERROR", "Unable to retrieve board");
-  }
-
-  if (!data) {
-    throw new BoardError("NOT_FOUND", "Board not found");
-  }
-
-  return data;
+  return findOwnedBoard(supabase, validId, user.id);
 }
 
 // UPDATE

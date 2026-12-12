@@ -14,7 +14,8 @@
     "test:coverage": "vitest run --coverage",
     "db:types": "supabase gen types typescript --linked --schema public > types/database.ts",
     "sync": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import tsx sync-server/index.ts",
-    "dev:all": "concurrently --kill-others --names web,sync \"npm run dev\" \"npm run sync\""
+    "dev:all": "concurrently --kill-others --names web,sync \"npm run dev\" \"npm run sync\"",
+    "ai:smoke": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --conditions=react-server --import tsx scripts/ai-smoke.ts"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
@@ -40,6 +41,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
     "@tailwindcss/postcss": "4.3.3",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "8.0.0",

@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { BoardError } from "@/lib/boards/errors";
 import { getBoard } from "@/lib/boards/repository";
 import { boardIdSchema } from "@/lib/boards/validation";
-import { replaceBoardThumbnail, type ThumbnailImage } from "@/lib/board-thumbnails/repository";
+import { replaceBoardThumbnail, type ThumbnailImage, type ThumbnailImages } from "@/lib/board-thumbnails/repository";
 import { maxThumbnailBytes } from "@/lib/board-thumbnails/storage";
 
 type Context = { params: Promise<{ boardId: string }> };
@@ -29,8 +29,8 @@ export async function GET(_request: Request, { params }: Context) {
   }
 }
 
-async function readImage(request: Request, extension: ThumbnailImage["extension"]) {
-  const reader = request.body?.getReader();
+async function readBody(body: ReadableStream<Uint8Array> | null, limit: number) {
+  const reader = body?.getReader();
   if (!reader) return null;
   const parts: Uint8Array[] = [];
   let length = 0;
@@ -38,7 +38,7 @@ async function readImage(request: Request, extension: ThumbnailImage["extension"
     const { value, done } = await reader.read();
     if (done) break;
     length += value.byteLength;
-    if (length > maxThumbnailBytes) {
+    if (length > limit) {
       await reader.cancel();
       return null;
     }
@@ -50,6 +50,13 @@ async function readImage(request: Request, extension: ThumbnailImage["extension"
     bytes.set(part, offset);
     offset += part.byteLength;
   }
+  return bytes;
+}
+
+function parseImage(bytes: Uint8Array<ArrayBuffer> | null, mime: string): ThumbnailImage | null {
+  if (!bytes || bytes.length > maxThumbnailBytes) return null;
+  const extension = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : null;
+  if (!extension) return null;
   const matches = (start: number, magic: number[]) =>
     magic.every((byte, index) => bytes[start + index] === byte);
   const valid = extension === "png"
@@ -69,17 +76,36 @@ async function update(request: Request, { params }: Context) {
       return new Response(null, { status: 409, headers });
     }
 
-    let image: ThumbnailImage | null = null;
+    let images: ThumbnailImages | null = null;
     if (request.method === "PUT") {
-      const mime = request.headers.get("content-type");
-      if (mime !== "image/png" && mime !== "image/webp") {
-        return new Response(null, { status: 415, headers });
+      const mime = request.headers.get("content-type") ?? "";
+      if (mime.startsWith("multipart/form-data;")) {
+        const body = await readBody(request.body, 2 * maxThumbnailBytes + 4096);
+        if (!body) return new Response(null, { status: 413, headers });
+        const form = await new Response(body, { headers: { "Content-Type": mime } })
+          .formData().catch(() => null);
+        const lightFile = form?.get("light");
+        const darkFile = form?.get("dark");
+        if (!(lightFile instanceof File) || !(darkFile instanceof File)) {
+          return new Response(null, { status: 400, headers });
+        }
+        const light = parseImage(new Uint8Array(await lightFile.arrayBuffer()), lightFile.type);
+        const dark = parseImage(new Uint8Array(await darkFile.arrayBuffer()), darkFile.type);
+        if (!light || !dark || light.extension !== dark.extension) {
+          return new Response(null, { status: 400, headers });
+        }
+        images = { light, dark };
+      } else {
+        if (mime !== "image/png" && mime !== "image/webp") {
+          return new Response(null, { status: 415, headers });
+        }
+        const light = parseImage(await readBody(request.body, maxThumbnailBytes), mime);
+        if (!light) return new Response(null, { status: 400, headers });
+        images = { light };
       }
-      image = await readImage(request, mime === "image/png" ? "png" : "webp");
-      if (!image) return new Response(null, { status: 400, headers });
     }
 
-    if (!(await replaceBoardThumbnail(board, expectedVersion, image))) {
+    if (!(await replaceBoardThumbnail(board, expectedVersion, images))) {
       return new Response(null, { status: 409, headers });
     }
     revalidatePath("/dashboard");

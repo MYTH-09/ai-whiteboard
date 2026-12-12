@@ -43,7 +43,25 @@ it("rejects stale revisions before upload and invalidates dashboard only for acc
   expect(mocks.replace).toHaveBeenLastCalledWith(
     expect.objectContaining({ id }),
     version,
-    { extension: "png", bytes: pngSignature },
+    { light: { extension: "png", bytes: pngSignature } },
   );
   expect(mocks.revalidate).toHaveBeenCalledWith("/dashboard");
+});
+
+
+it("publishes both variants in one versioned write", async () => {
+  mocks.getBoard.mockResolvedValue({ id, thumbnail_version: version });
+  mocks.replace.mockResolvedValue(true);
+  const body = new FormData();
+  body.set("light", new Blob([pngSignature], { type: "image/png" }));
+  body.set("dark", new Blob([pngSignature], { type: "image/png" }));
+  const request = new Request(url, {
+    method: "PUT", body, headers: { "x-thumbnail-version": version },
+  });
+  expect((await PUT(request, context)).status).toBe(204);
+  const variant = { extension: "png", bytes: pngSignature };
+  expect(mocks.replace).toHaveBeenCalledWith(expect.objectContaining({ id }), version, {
+    light: variant,
+    dark: variant,
+  });
 });
