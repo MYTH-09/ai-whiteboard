@@ -17,6 +17,10 @@ const messages = {
 
 export type AIErrorCode = keyof typeof messages;
 
+export function isAIErrorCode(value: unknown): value is AIErrorCode {
+  return typeof value === "string" && Object.hasOwn(messages, value);
+}
+
 export class AIError extends Error {
   constructor(public readonly code: AIErrorCode) {
     super(messages[code]);

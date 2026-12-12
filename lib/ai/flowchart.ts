@@ -14,14 +14,14 @@ const schema = {
     properties: {
       title: text,
       nodes: {
-        type: "array", minItems: 1, maxItems: flowchartLimits.nodes,
+        type: "array", minItems: 1,
         items: {
           type: "object", additionalProperties: false, required: ["id", "type", "label"],
           properties: { id: text, type: { type: "string", enum: [...nodeTypes] }, label: text },
         },
       },
       edges: {
-        type: "array", maxItems: flowchartLimits.edges,
+        type: "array",
         items: {
           type: "object", additionalProperties: false, required: ["source", "target"],
           properties: { source: text, target: text, label: text },
@@ -32,7 +32,8 @@ const schema = {
   },
 } satisfies StructuredSchema<Flowchart>;
 
-// Text limits are enforced by Zod. Gemini's supported schema subset omits maxLength.
+// Zod enforces the large array and text limits. Large maxItems values can make
+// Gemini reject an otherwise supported structured-output schema.
 const systemInstruction = `Convert the user's process description into a semantic directed flowchart.
 Return only the JSON fields in the response schema. Use plain text, no coordinates, Mermaid, SVG, code or tldraw records.
 Use at most ${flowchartLimits.nodes} nodes and ${flowchartLimits.edges} edges. Use unique IDs like n1 and n2, with only ASCII letters, digits, underscores or hyphens, starting with a letter or digit.

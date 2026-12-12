@@ -1,18 +1,9 @@
 import "server-only";
 
-import { z } from "zod";
+import { summarySchema, summaryLimits as limits, type BoardSummary } from "./summary-schema";
+export { summarySchema } from "./summary-schema";
 import { generateForBoard } from "./service";
 import type { StructuredSchema } from "./schemas";
-
-const limits = { overview: 600, point: 220, points: 8, action: 220, actions: 8 } as const;
-const text = (max: number) => z.string().max(max).trim().min(1);
-
-export const summarySchema = z.strictObject({
-  overview: text(limits.overview),
-  keyPoints: z.array(text(limits.point)).min(1).max(limits.points),
-  actionItems: z.array(text(limits.action)).max(limits.actions),
-});
-export type BoardSummary = z.infer<typeof summarySchema>;
 
 const schema = {
   response: summarySchema,

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
@@ -7,9 +8,10 @@ import { EditorBoardTitle } from "./editor-board-title";
 type EditorHeaderProps = {
   boardId: string;
   title: string;
+  assistant?: ReactNode;
 };
 
-export function EditorHeader({ boardId, title }: EditorHeaderProps) {
+export function EditorHeader({ boardId, title, assistant }: EditorHeaderProps) {
   return (
     <header className="relative z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b bg-card px-3 sm:px-4">
       <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -30,6 +32,7 @@ export function EditorHeader({ boardId, title }: EditorHeaderProps) {
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
+        {assistant}
         <ThemeToggle />
       </div>
     </header>

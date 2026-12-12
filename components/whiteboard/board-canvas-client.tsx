@@ -2,14 +2,25 @@
 
 import "tldraw/tldraw.css";
 
-import { useLayoutEffect, useState } from "react";
+import { useContext, useLayoutEffect, useState } from "react";
 import { TLRemoteSyncError, TLSyncErrorCloseEventReason } from "@tldraw/sync";
 import { useTheme } from "next-themes";
 import { DefaultStylePanel, Tldraw, useEditor, type TLStore } from "tldraw";
 
+import { RegisterAssistantEditor } from "./ai/editor-context";
 import { BoardThumbnail } from "./board-thumbnail";
 import { canvasUiOverrides, configureCanvasContent } from "./canvas-policy";
 import { useBoardDocument, type TicketFailure } from "./use-board-document";
+
+function AssistantEditorBridge() {
+  const register = useContext(RegisterAssistantEditor);
+  const editor = useEditor();
+  useLayoutEffect(() => {
+    register?.(editor);
+    return () => register?.((current) => current === editor ? null : current);
+  }, [editor, register]);
+  return null;
+}
 
 function CanvasPreferences({ readOnly }: { readOnly?: boolean }) {
   const editor = useEditor();
@@ -74,6 +85,7 @@ function BoardCanvasEditor({
       overrides={canvasUiOverrides}
       onMount={configureCanvasContent}
     >
+      <AssistantEditorBridge />
       <CanvasPreferences readOnly={readOnly} />
       {!readOnly && <BoardThumbnail boardId={boardId} />}
     </Tldraw>
