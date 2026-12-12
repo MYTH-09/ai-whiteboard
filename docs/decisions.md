@@ -125,3 +125,9 @@ The application already needs PostgreSQL. A per-user advisory transaction lock m
 ## ADR-011 · Publish thumbnails as derived data
 
 A private Storage bucket keeps image bytes out of board rows. Versioned paths and a compare-and-swap publish both theme variants using the same metadata columns. Reusing one fixed object key would complicate cache invalidation and let stale uploads overwrite newer bytes. Separate immutable paths require cleanup, and signed reads expire. Canvas editing continues if the preview pipeline fails.
+
+## ADR-012 · Separate ownership from membership
+
+Ownership stays in `boards.owner_id`. Membership adds one row per board and user, with editor/viewer authority and foreign-key cleanup. The alternative of storing owners in the membership table would introduce two sources of truth or require rewriting owner-only operations and backfilling every board. The migration rejects redundant owner rows and makes ownership immutable.
+
+Board SELECT can see owner or member rows. A narrow private membership predicate breaks RLS recursion. Existing service boundaries continue to filter for ownership until WebSocket authorization, AI quota attribution and thumbnail access are updated together. See the [permission matrix and integration checklist](security.md#m4-step-1-permissions).

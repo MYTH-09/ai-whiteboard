@@ -26,3 +26,28 @@ Role checks on every mutation, read-only sync enforcement server-side, membershi
 Avoid logging WebSocket query strings because they contain short-lived tickets. A valid ticket can be replayed during its lifetime subject to the same origin and ownership checks; it is not a single-use nonce. Use TLS for public traffic and keep the internal deletion endpoint private. Periodic checks bound how long an active room can retain outdated ownership information under ordinary operation.
 
 A dashboard signed image URL grants temporary access to anyone who has that URL. Treat it as private until expiry. Summary sends supported page text to Gemini after an explicit request. The current extraction scope and limits are described in the [API reference](api.md#ai-input-and-output).
+
+## M4 Step 1 permissions
+
+| Effective role | Read metadata | Edit canvas | Generate flowchart or notes | Summarize | Rename, delete, manage members |
+|---|---|---|---|---|---|
+| Owner | Yes | Yes | Yes | Yes | Yes |
+| Editor | Yes | Yes | Yes | Yes | No |
+| Viewer | Yes | No | No | Yes | No |
+| Unrelated or signed out | No | No | No | No | No |
+
+The matrix defines the service permission model. Step 1 activates member metadata visibility and owner membership management through RLS. Shared canvas, dashboard, thumbnail and AI access remain pending. Current AI paths still admit owners only and charge the owner as requester. Step 3 must charge the verified requester for every role.
+
+[`resolveBoardRole`](../lib/boards/authorization.ts) uses Supabase `auth.getUser()`, an RLS-filtered board read and, for nonowners, a current membership read scoped to the verified user. [`hasBoardPermission`](../lib/boards/permissions.ts) is pure. `requireBoardPermission` denies missing boards and insufficient permissions with the same sanitized not-found response. Authorize each protected operation again when it runs.
+
+`private.is_current_user_board_member(uuid)` is a narrow security-definer helper with an empty search path. It derives identity from `auth.uid()` and only returns a membership boolean for that identity. This breaks the potential policy recursion between board visibility and membership ownership. Authenticated callers have execution permission for policy evaluation. The private schema is outside the public API. `private.prevent_owner_membership()` uses definer privileges so the invariant can see the parent board regardless of the writer's visibility. It is trigger-only. `private.prevent_board_owner_change()` requires no definer privileges.
+
+The helper follows Supabase guidance for breaking recursive RLS policies with a schema-qualified function outside the exposed API schema. [Supabase RLS guidance](https://supabase.com/docs/guides/database/postgres/row-level-security#avoid-recursive-policies)
+
+### Step 3 integration checklist
+
+- Keep `renameBoard` and `deleteBoard` owner-only, including owner filters at mutation time. Add shared-board discovery separately from the existing `listBoards` owner query.
+- Update `getBoard` callers deliberately. The page at `app/(editor)/boards/[boardId]/page.tsx` needs an explicit read permission check and role-aware UI. Broadening `getBoard` globally could give member access to existing owner-only integrations.
+- Change the sync-ticket issuer, `lib/canvas-sync/tickets.ts` claims, and `sync-server/server.ts` admission and live rechecks together. Enforce read-only for viewers at the WebSocket room and revoke access after membership removal or downgrade.
+- Update `lib/ai/service.ts` in both its cookie and token paths. Require generation or summary permission by operation and pass the verified requester to `acquireAIRequest`.
+- Review `app/api/boards/[boardId]/thumbnail/route.ts`, `signBoardThumbnails`, and the owner predicate in Storage RLS before expanding preview access. Keep privileged writes distinct from member reads, and gate signed dark variants through the authorized primary.

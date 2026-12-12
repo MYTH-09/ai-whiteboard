@@ -6,9 +6,9 @@
 | M1 · Auth and boards | Implemented | Supabase email/password and confirmation, cookie sessions, owner-only board CRUD, dashboard, RLS and column grants. |
 | M2 · Canvas | Implemented | Native editor, owner sessions over WebSocket, durable SQLite, deletion coordination, private theme-aware thumbnails. |
 | M3 · AI | Implemented | Gemini structured output, rate limiting, Dagre, brainstorming, semantic summary, responsive assistant, native elbow arrows and handwriting notes. |
-| M4 · Sharing | Planned | Membership and role policy design, registered-user lookup, invitation/access management UX, shared dashboard, server-enforced read-only sessions and revocation. |
+| M4 · Sharing | Step 1 implemented | Membership schema, RLS and role resolution are in place. Registered-user lookup, member management UI, shared dashboard, server-enforced read-only sessions and revocation remain planned. |
 | M5 · Collaboration | Planned | Verify different-user concurrent editing, presence/cursors, late join, reconnect and permission changes on the existing native sync protocol. |
 | M6 · Reliability | Planned | Broader integration and E2E, failure recovery, load/performance, security and concurrency regression, observability. |
 | M7 · Release | Planned | Licensing clearance, production environment separation, persistent WebSocket/SQLite hosting, backups, deployment/rollback verification, demo and release. |
 
-M4 role permissions and schema are design questions. An owner/editor/viewer model is proposed. Viewer AI access and how active sessions respond to permission changes still need decisions. Public deployment remains conditional on tldraw licensing approval.
+The [M4 permission matrix](security.md#m4-step-1-permissions) defines owners, editors, and viewers. Viewer summary access and other role-aware service changes still need integration. How active WebSocket sessions respond to permission changes remains part of the realtime work. Public deployment remains conditional on tldraw licensing approval.
