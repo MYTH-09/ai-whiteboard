@@ -1,5 +1,6 @@
 import "server-only";
 
+import { deleteSyncedBoard } from "@/lib/canvas-sync/server";
 import { createClient } from "@/lib/supabase/server";
 
 import { BoardError } from "./errors";
@@ -152,25 +153,16 @@ export async function renameBoard(
 // DELETE
 
 export async function deleteBoard(boardId: string): Promise<void> {
-  const validId = validateBoardId(boardId);
-
-  const { supabase, user } = await getAuthenticatedClient();
-
-  const { data, error } = await supabase
-    .from("boards")
-    .delete()
-    .eq("id", validId)
-    .eq("owner_id", user.id)
-    .select("id")
-    .maybeSingle();
-
-  if (error) {
-    console.error("[boards:delete]", error.code);
-
+  const board = await getBoard(boardId);
+  let deleted: boolean;
+  try {
+    deleted = await deleteSyncedBoard(board.id, board.owner_id);
+  } catch {
+    console.error("[boards:delete] Sync service could not complete deletion.");
     throw new BoardError("DATABASE_ERROR", "Unable to delete board");
   }
 
-  if (!data) {
+  if (!deleted) {
     throw new BoardError("NOT_FOUND", "Board not found");
   }
 }

@@ -9,11 +9,15 @@ const mocks = vi.hoisted(() => ({
   insert: vi.fn(),
   select: vi.fn(),
   update: vi.fn(),
-  delete: vi.fn(),
+  deleteSyncedBoard: vi.fn(),
   eq: vi.fn(),
   order: vi.fn(),
   single: vi.fn(),
   maybeSingle: vi.fn(),
+}));
+
+vi.mock("@/lib/canvas-sync/server", () => ({
+  deleteSyncedBoard: mocks.deleteSyncedBoard,
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -47,7 +51,6 @@ beforeEach(() => {
     insert: mocks.insert,
     select: mocks.select,
     update: mocks.update,
-    delete: mocks.delete,
     eq: mocks.eq,
     order: mocks.order,
     single: mocks.single,
@@ -74,7 +77,6 @@ beforeEach(() => {
   mocks.insert.mockReturnValue(queryBuilder);
   mocks.select.mockReturnValue(queryBuilder);
   mocks.update.mockReturnValue(queryBuilder);
-  mocks.delete.mockReturnValue(queryBuilder);
   mocks.eq.mockReturnValue(queryBuilder);
 
   mocks.single.mockResolvedValue({
@@ -234,21 +236,15 @@ describe("renameBoard", () => {
 });
 
 describe("deleteBoard", () => {
-  it("deletes the specified board", async () => {
-    mocks.maybeSingle.mockResolvedValue({
-      data: { id: boardId },
-      error: null,
-    });
+  it("authorizes deletion before asking the sync server to coordinate it", async () => {
+    mocks.maybeSingle.mockResolvedValue({ data: board, error: null });
+    mocks.deleteSyncedBoard.mockResolvedValue(true);
 
     await deleteBoard(boardId);
 
-    expect(mocks.delete).toHaveBeenCalled();
-
     expect(mocks.eq).toHaveBeenCalledWith("id", boardId);
-
     expect(mocks.eq).toHaveBeenCalledWith("owner_id", userId);
-
-    expect(mocks.select).toHaveBeenCalledWith("id");
+    expect(mocks.deleteSyncedBoard).toHaveBeenCalledWith(boardId, userId);
   });
 
   it("handles nonexistent or inaccessible boards", async () => {
@@ -260,5 +256,6 @@ describe("deleteBoard", () => {
     await expect(deleteBoard(boardId)).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
+    expect(mocks.deleteSyncedBoard).not.toHaveBeenCalled();
   });
 });

@@ -24,5 +24,5 @@ type BoardCanvasProps = {
 };
 
 export function BoardCanvas({ boardId, readOnly }: BoardCanvasProps) {
-  return <BoardCanvasClient key={boardId} readOnly={readOnly} />;
+  return <BoardCanvasClient key={boardId} boardId={boardId} readOnly={readOnly} />;
 }

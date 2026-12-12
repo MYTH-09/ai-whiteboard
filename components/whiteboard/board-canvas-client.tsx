@@ -2,14 +2,15 @@
 
 import "tldraw/tldraw.css";
 
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useState } from "react";
+import { TLRemoteSyncError, TLSyncErrorCloseEventReason } from "@tldraw/sync";
 import { useTheme } from "next-themes";
-import { Tldraw, useEditor, type TLStore } from "tldraw";
+import { DefaultStylePanel, Tldraw, useEditor, type TLStore } from "tldraw";
 
 import { canvasUiOverrides, configureCanvasContent } from "./canvas-policy";
-import { useBoardDocument } from "./use-board-document";
+import { useBoardDocument, type TicketFailure } from "./use-board-document";
 
-function CanvasPreferences({ readOnly }: { readOnly: boolean }) {
+function CanvasPreferences({ readOnly }: { readOnly?: boolean }) {
   const editor = useEditor();
   const { resolvedTheme } = useTheme();
 
@@ -20,7 +21,7 @@ function CanvasPreferences({ readOnly }: { readOnly: boolean }) {
   }, [editor, resolvedTheme]);
 
   useLayoutEffect(() => {
-    if (editor.getIsReadonly() === readOnly) return;
+    if (readOnly === undefined || editor.getIsReadonly() === readOnly) return;
     editor.cancel();
     editor.setCurrentTool("select");
     editor.updateInstanceState({ isReadonly: readOnly });
@@ -43,14 +44,25 @@ function CanvasError() {
   );
 }
 
-const canvasComponents = { ErrorFallback: CanvasError };
+function CanvasStylePanel() {
+  return (
+    <div className="flex min-h-0 pt-2">
+      <DefaultStylePanel />
+    </div>
+  );
+}
+
+const canvasComponents = {
+  ErrorFallback: CanvasError,
+  StylePanel: CanvasStylePanel,
+};
 
 function BoardCanvasEditor({
   store,
   readOnly,
 }: {
   store: TLStore;
-  readOnly: boolean;
+  readOnly?: boolean;
 }) {
   return (
     <Tldraw
@@ -64,7 +76,75 @@ function BoardCanvasEditor({
   );
 }
 
-export function BoardCanvasClient({ readOnly = false }: { readOnly?: boolean }) {
-  const store = useBoardDocument();
-  return <BoardCanvasEditor store={store} readOnly={readOnly} />;
+type BoardCanvasClientProps = {
+  boardId: string;
+  readOnly?: boolean;
+};
+
+function CanvasConnectionError({ denied }: { denied: boolean }) {
+  return (
+    <div role="alert" className="grid size-full place-content-center gap-1 p-6 text-center">
+      <p className="text-sm font-medium">
+        {denied ? "You no longer have access to this board." : "The canvas connection ended."}
+      </p>
+      <p className="text-xs text-muted-foreground">
+        {denied ? "Return to the dashboard or sign in again." : "Reload the page to reconnect."}
+      </p>
+    </div>
+  );
+}
+
+function ConnectedCanvas({
+  boardId,
+  readOnly,
+  ticketFailure,
+  onTicketFailure,
+}: BoardCanvasClientProps & {
+  ticketFailure: TicketFailure | null;
+  onTicketFailure: (failure: TicketFailure | null) => void;
+}) {
+  const connection = useBoardDocument(boardId, onTicketFailure);
+
+  if (connection.status === "error") {
+    const error = connection.error;
+    const denied = error instanceof TLRemoteSyncError && (
+      error.reason === TLSyncErrorCloseEventReason.NOT_FOUND ||
+      error.reason === TLSyncErrorCloseEventReason.NOT_AUTHENTICATED ||
+      error.reason === TLSyncErrorCloseEventReason.FORBIDDEN
+    );
+    return <CanvasConnectionError denied={denied} />;
+  }
+
+  if (connection.status === "loading") {
+    return (
+      <div role="status" className="grid size-full place-items-center p-6 text-center text-sm text-muted-foreground">
+        {ticketFailure === "unavailable" ? "Canvas connection unavailable. Retrying…" : "Connecting to canvas…"}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex size-full min-h-0 flex-col">
+      <div className="relative min-h-0 flex-1 overflow-hidden">
+        <BoardCanvasEditor store={connection.store} readOnly={readOnly} />
+      </div>
+      <p role="status" className="shrink-0 border-t bg-card px-3 py-1 text-xs text-muted-foreground sm:px-4">
+        {connection.connectionStatus === "online"
+          ? "Connected"
+          : "Disconnected · Reconnecting. Keep this tab open to retry pending changes."}
+      </p>
+    </div>
+  );
+}
+
+export function BoardCanvasClient(props: BoardCanvasClientProps) {
+  const [ticketFailure, setTicketFailure] = useState<TicketFailure | null>(null);
+  if (ticketFailure === "unauthorized") return <CanvasConnectionError denied />;
+  return (
+    <ConnectedCanvas
+      {...props}
+      ticketFailure={ticketFailure}
+      onTicketFailure={setTicketFailure}
+    />
+  );
 }
