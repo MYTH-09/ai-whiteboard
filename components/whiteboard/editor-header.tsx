@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { EditorBoardTitle } from "./editor-board-title";
+import { ShareDialog } from "./share-dialog";
 
 type EditorHeaderProps = {
   boardId: string;
@@ -33,6 +34,7 @@ export function EditorHeader({ boardId, title, assistant }: EditorHeaderProps) {
 
       <div className="flex shrink-0 items-center gap-2">
         {assistant}
+        <ShareDialog key={boardId} boardId={boardId} />
         <ThemeToggle />
       </div>
     </header>

@@ -90,6 +90,21 @@ export type Database = {
         }
         Returns: string
       }
+      list_board_member_emails: {
+        Args: { p_board_id: string; p_requester_id: string }
+        Returns: {
+          email: string
+          role: string
+          user_id: string
+        }[]
+      }
+      lookup_board_member_email: {
+        Args: { p_board_id: string; p_email: string; p_requester_id: string }
+        Returns: {
+          status: string
+          user_id: string
+        }[]
+      }
       release_ai_request: {
         Args: { p_request_id: string; p_user_id: string }
         Returns: undefined

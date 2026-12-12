@@ -3,6 +3,8 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+vi.mock("@/app/(editor)/boards/[boardId]/member-actions", () => ({}));
+
 vi.mock("@/components/ui/theme-toggle", () => ({
   ThemeToggle: () => <button type="button">Change appearance</button>,
 }));

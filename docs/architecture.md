@@ -76,3 +76,7 @@ sequenceDiagram
 `deleteBoard` delegates to `deleteSyncedBoard` in [lib/canvas-sync/server.ts](../lib/canvas-sync/server.ts). Under a per-board exclusive operation, the sync server closes the room before deleting the owned row, then cleans up SQLite files. The server's Supabase adapter also attempts thumbnail cleanup on normal board deletion. Periodic reconciliation covers orphaned SQLite files, including after out-of-band deletion. Storage object removal is best effort and does not have the same reconciliation loop.
 
 `BoardThumbnail` listens for document changes and renders first-page light/dark exports. `replaceBoardThumbnail` stages files and uses a conditional PostgreSQL version update. `signBoardThumbnails` prepares URLs when the dashboard renders. A failed export, upload, or preview request leaves the authoritative document untouched. See [persistence](learning/M2-persistence.md) for the race analysis.
+
+## Membership management
+
+`EditorHeader` renders the Share dialog alongside its existing controls. [Member Server Actions](../app/%28editor%29/boards/%5BboardId%5D/member-actions.ts) dispatch to the [member repository](../lib/board-members/repository.ts). Server-only roster and email RPCs read the minimum necessary identity data from Supabase Auth. The repository uses the verified user's session for writes and revalidates the affected board after success. The dialog fetches the roster on open and after mutations. It shares no lifecycle state with the editor store or socket.

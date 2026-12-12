@@ -35,3 +35,7 @@ Copy [`.env.example`](../.env.example) to `.env.local` on a fresh setup. Keep ac
 | Styling build error from the early Tailwind loader | The repository replaced the dedicated loader with `@tailwindcss/postcss` in [postcss.config.mjs](../postcss.config.mjs). Turbopack remains enabled. See [decisions](decisions.md). |
 
 See [commands](commands.md) for health checks, optional smoke tests and CI equivalents.
+
+## Sharing setup
+
+Apply the approved member directory migration using the [migration workflow](commands.md#supabase-migrations-and-types). It uses the existing server-only `SUPABASE_SECRET_KEY`. No additional environment values are required. To check the workflow, open a board as its owner, open **Share**, and add an existing registered account by exact email. Check role changes and confirmed removal in the roster. A copied link is the regular board URL. Other accounts cannot open the canvas until Step 3.

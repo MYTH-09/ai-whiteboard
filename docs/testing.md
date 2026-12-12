@@ -40,3 +40,7 @@ Cross-user E2E, concurrency, recovery, security regression, performance and cove
 ## M4 membership policy fixture
 
 [`board_members_rls.sql`](../supabase/tests/board_members_rls.sql) creates synthetic rows in a transaction, exercises the policies as owner, editor, viewer, unrelated authenticated user and anonymous user, then rolls back. The automated [PGlite test](../tests/unit/board-members-rls.test.ts) executes the same fixture and checks the rollback. [Authorization tests](../tests/unit/board-authorization.test.ts) cover the role matrix and current owner-only integrations. For approved hosted verification, run `npx supabase db query --remote --file supabase/tests/board_members_rls.sql` against the reviewed target and confirm the CLI prompt.
+
+## M4 Step 2 directory and dialog
+
+The [directory SQL fixture](../supabase/tests/board_member_directory.sql) checks exact matching, lookup throttling across boards, daily quota, roster scoping and restricted function execution. It runs with the membership fixture in PGlite. It can also run against an approved hosted database in a rollback-only transaction. The [repository tests](../tests/unit/board-member-repository.test.ts) exercise authorization, normalized input, duplicate errors and scoped writes. The [Share dialog tests](../tests/components/whiteboard/share-dialog.test.tsx) cover loading, action feedback and roster refresh.

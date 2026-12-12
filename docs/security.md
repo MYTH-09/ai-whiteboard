@@ -51,3 +51,9 @@ The helper follows Supabase guidance for breaking recursive RLS policies with a 
 - Change the sync-ticket issuer, `lib/canvas-sync/tickets.ts` claims, and `sync-server/server.ts` admission and live rechecks together. Enforce read-only for viewers at the WebSocket room and revoke access after membership removal or downgrade.
 - Update `lib/ai/service.ts` in both its cookie and token paths. Require generation or summary permission by operation and pass the verified requester to `acquireAIRequest`.
 - Review `app/api/boards/[boardId]/thumbnail/route.ts`, `signBoardThumbnails`, and the owner predicate in Storage RLS before expanding preview access. Keep privileged writes distinct from member reads, and gate signed dark variants through the authorized primary.
+
+## M4 Step 2 directory and membership mutations
+
+The [member repository](../lib/board-members/repository.ts) requires `manageMembers` for every operation. It derives the requester from verified auth and passes that identity to roster and lookup RPCs that independently check ownership. The lookup accepts one trimmed, lowercased email, uses exact equality against `auth.users.email`, and treats ambiguous matches like a miss. A per-owner quota limits lookups to 10 per rolling minute and 50 per rolling day, including misses and duplicates. This limits enumeration speed. Authorized owners can still learn whether a specific address matches an account as required for sharing. Multiple owner accounts have separate quotas.
+
+The browser receives the board roster through Server Actions. It never sees the service key or receives a general directory result. Membership mutations use the cookie-authenticated client, so RLS continues to enforce ownership independently. UUIDs and roles are validated at the action and repository boundaries. The Share dialog copies the normal board URL. The existing owner-only page, AI, thumbnail, and WebSocket checks remain in effect after membership changes.
