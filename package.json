@@ -11,7 +11,8 @@
     "check": "npm run lint && npm run typecheck",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "db:types": "supabase gen types typescript --linked --schema public > types/database.ts"
   },
   "dependencies": {
     "@google/genai": "3.9.0",
@@ -38,6 +39,7 @@
     "eslint-config-next": "16.5.1",
     "jsdom": "31.2.0",
     "postcss": "8.5.35",
+    "supabase": "3.6.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vite-tsconfig-paths": "6.1.1",
