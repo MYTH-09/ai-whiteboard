@@ -25,7 +25,7 @@ This document records significant architectural and engineering decisions made t
 
 **Status:** Accepted
 
-**Context:** The application requires PostgreSQL, authentication, authorization and realtime capabilities.
+**Context:** The application requires PostgreSQL, authentication, authorization and private object storage. Canvas realtime uses the separately documented native tldraw protocol.
 
 **Decision:** Use cloud-hosted Supabase exclusively. Do not maintain a local Supabase stack.
 
@@ -74,9 +74,9 @@ This document records significant architectural and engineering decisions made t
 
 ## ADR-006: Use Multi-Stage Docker Builds
 
-**Status:** Accepted
+**Status:** Historical. The current checkout uses native Node processes and has no Docker or standalone-output configuration.
 
-**Decision:** Containerize the application using Next.js standalone output, multi-stage Docker builds and a non-root runtime user.
+**Original decision:** Containerize the application using Next.js standalone output, multi-stage Docker builds and a non-root runtime user.
 
 **Consequences:**
 - Smaller production images compared with copying the complete development environment.
@@ -116,4 +116,12 @@ This document records significant architectural and engineering decisions made t
 
 Gemini returns semantic graph data. The server validates the payload with Zod and returns it without editing the board. A separate TypeScript adapter uses the pinned Dagre package for deterministic top-to-bottom layout. A named multigraph preserves parallel labeled edges. Dagre handles ranking, cycle breaking, crossing reduction and node placement, avoiding a custom layout engine.
 
-The tldraw adapter translates Dagre boxes into page coordinates and uses the first and last routing points for arrow bindings. It approximates intermediate routing with one native bend. Dense branches, long feedback paths and parallel edges can still cross or share portions of a route. This keeps shapes, labels and connectors editable and gives the entire insertion one undo step.
+The tldraw adapter translates Dagre boxes into page coordinates and uses Dagre routing hints to choose anchors and feedback sides. Aligned paths use the native arc shape with zero bend, and turns use native elbow arrows. The preview uses the same connector planner and approximates the SDK router. Dense branches, long feedback paths and parallel edges can still cross or share portions of a route. This keeps shapes, labels and connectors editable and gives the entire insertion one undo step.
+
+## ADR-010 · Use PostgreSQL for AI admission
+
+The application already needs PostgreSQL. A per-user advisory transaction lock makes quota checks and insert atomic. A lease separates active concurrency from historical quota. A process-local map loses state on restart and cannot coordinate multiple web instances. Redis would add a dependency and another operating boundary. A database outage therefore blocks AI admission; canvas sync uses its own document path.
+
+## ADR-011 · Publish thumbnails as derived data
+
+A private Storage bucket keeps image bytes out of board rows. Versioned paths and a compare-and-swap publish both theme variants using the same metadata columns. Reusing one fixed object key would complicate cache invalidation and let stale uploads overwrite newer bytes. Separate immutable paths require cleanup, and signed reads expire. Canvas editing continues if the preview pipeline fails.

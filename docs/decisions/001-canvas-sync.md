@@ -4,9 +4,9 @@ Accepted for M2 Step 2 · 2026-12-12
 
 ## Context and decision
 
-M1 uses Supabase Auth and owner-scoped PostgreSQL board rows keyed by UUID. Board deletion currently removes the row. M2 will add the canvas and its durable storage together using tldraw, `@tldraw/sync`, and `@tldraw/sync-core`, all pinned to **5.7.0**. Native synchronization gives the editor one write path for both solo editing and collaboration and avoids replacing temporary full-snapshot autosaving later.
+M1 uses Supabase Auth and owner-scoped PostgreSQL board rows keyed by UUID. At the time of this decision, board deletion removed the row. M2 adds the canvas and its durable storage together using tldraw, `@tldraw/sync`, and `@tldraw/sync-core`, all pinned to **5.7.0**. Native synchronization gives the editor one write path for both solo editing and collaboration and avoids replacing temporary full-snapshot autosaving later.
 
-Run a separate lightweight Node.js WebSocket server on port **3001**, with one authoritative `TLSocketRoom` per active board UUID. Use a SQLite database file per board on durable disk, with `node:sqlite`'s `DatabaseSync`, `NodeSqliteWrapper`, and `SQLiteSyncStorage`. PostgreSQL remains authoritative for board existence, metadata, and permissions. Use private Supabase Storage for derived PNG thumbnails, with access mediated by board authorization.
+Run a separate lightweight Node.js WebSocket server on port **3001**, with one authoritative `TLSocketRoom` per active board UUID. Use a SQLite database file per board on durable disk, with `node:sqlite`'s `DatabaseSync`, `NodeSqliteWrapper`, and `SQLiteSyncStorage`. PostgreSQL remains authoritative for board existence, metadata, and permissions. Use private Supabase Storage for derived WebP or PNG thumbnails, with access mediated by board authorization.
 
 - **Document** · Sync and persist shared records, including pages, shapes, rich text, and bindings, in SQLite.
 - **Session** · Keep each editor's camera, selection, and active page local to the client.
@@ -21,7 +21,7 @@ flowchart LR
     Sync["Node WebSocket server · port 3001"]
     Room["TLSocketRoom · one per active board UUID"]
     DB["SQLite · durable document per board"]
-    Thumbs["Private Supabase Storage · PNG thumbnails"]
+    Thumbs["Private Supabase Storage · thumbnails"]
 
     Browser -->|HTTPS request for board ticket| App
     App -->|Verify session| Auth
@@ -37,7 +37,7 @@ flowchart LR
 
 Next.js issues a short-lived signed ticket scoped to the authenticated user and board UUID. At every WebSocket upgrade, the sync server verifies the ticket and checks the current board row and owner before opening or joining a room. Fail closed on missing boards or failed checks. Keep tickets out of logs and use WSS for public connections. M2 admits owners only. In M4, authorize editors and viewers explicitly and pass `isReadonly: true` for viewers at the server.
 
-Coordinate board deletion with the sync server. Serialize deletion with room admission, block joins, and close active sockets before removing the PostgreSQL row. Handle out-of-band deletions, including account cascades, by rechecking live rooms and closing those with missing board rows. Use an idempotent cleanup job to reconcile orphaned board UUIDs against PostgreSQL and remove SQLite files and thumbnails after room and database handles are closed. A leftover file never grants access.
+Coordinate board deletion with the sync server. Serialize deletion with room admission, block joins, and close active sockets before removing the PostgreSQL row. Handle out-of-band deletions, including account cascades, by rechecking live rooms and closing those with missing board rows. Reconcile orphaned SQLite files against PostgreSQL after handles are closed. Normal dashboard deletion also attempts to remove thumbnails. The implemented orphan reconciliation scans SQLite files only. A leftover file never grants access.
 
 ## API verification and scope
 

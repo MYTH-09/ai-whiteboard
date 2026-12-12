@@ -1,0 +1,38 @@
+# Testing and verification
+
+## Layers
+Unit tests: pure schemas, layout, error mapping, admission logic, UI lifecycle. Integration: actual Supabase policies, auth, provider smoke, synchronization. Browser smoke: representative user journeys, native editor interactions and responsive layout. CI: lint/typecheck, tests and build. Mock provider in routine tests; live calls opt-in.
+
+## Reported checkpoints
+| Checkpoint | Tests |
+|---|---:|
+| M2 thumbnails | 96 |
+| M3 infrastructure | 112 |
+| M3 flowchart | 122 |
+| M3 brainstorm/summary | 133 |
+| M3 UI | 140 |
+| M3 refinements | 143 |
+
+Latest lint/typecheck passed; build passed at 140-test checkpoint, not rerun after refinements. Browser smoke verified left formatting, responsive AI defaults, native elbows, dragging bindings, handwriting wrapping, undo/redo, sync and reload.
+
+## Live results
+| Feature | Gemini HTTP | End-to-end |
+|---|---:|---:|
+| Flowchart | 3.07s | 4.12s |
+| Brainstorm | 1.45s | 2.44s |
+| Summary | 2.94s | 4.15s |
+First flowchart request HTTP 400; approved retry after provider schema simplification passed. One sample each is not a benchmark. Hosted browser interruption required local replay for persistence/undo/sync. Temporary hosted resources cleaned per report.
+
+## Manual regression
+Generate sequential, branching, cyclic and disconnected graphs; inspect labels, bindings, overlap and direction. Insert twice, move nodes, undo/redo, refresh and open second session. Brainstorm 12 long ideas; inspect wrapped handwriting. Summarize text and bound arrows; verify no invented tasks. Empty/oversized input should fail before quota. Check desktop/mobile, light/dark, stale responses and rate-limit feedback.
+
+## M6 planned
+Cross-user E2E, concurrency, recovery, security regression, performance and coverage. Do not claim load/chaos testing has already been performed.
+
+## Where coverage lives
+
+- [AI service](../tests/unit/ai-service.test.ts), [AI endpoints](../tests/unit/board-ai-routes.test.ts) and [flowchart endpoint](../tests/unit/flowchart-route.test.ts) exercise mocked provider responses and sanitized failures.
+- [AI rate limits](../tests/unit/ai-rate-limit.test.ts) exercise the actual migration SQL with PGlite. [Boards RLS SQL](../supabase/tests/boards_rls.sql) is a separate manual transactional check using two authorized test identities. It is outside the Vitest command.
+- [Canvas sync](../tests/unit/canvas-sync.test.ts) exercises the local server and storage with a test board directory. [Thumbnail scheduler](../tests/unit/thumbnail-scheduler.test.ts), [route](../tests/unit/thumbnail-route.test.ts) and [dashboard preview](../tests/components/dashboard/board-preview.test.tsx) cover timing, authorization, stale publication and fallback.
+- [Flowcharts](../tests/unit/flowchart.test.ts), [brainstorming](../tests/unit/brainstorm.test.ts), [board extraction](../tests/unit/board-content.test.ts), [assistant](../tests/components/whiteboard/assistant-panel.test.tsx) and [editor shell](../tests/components/whiteboard/editor-shell.test.tsx) cover the AI editor path.
+- [GitHub Actions](../.github/workflows/ci.yml) runs on pushes and pull requests targeting main. The quality job runs lint, typecheck and Vitest. The dependent build job uses public app configuration and does not require Gemini credentials.

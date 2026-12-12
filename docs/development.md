@@ -1,49 +1,37 @@
+# Development and setup
 
-## Run the canvas sync server
+Use Node.js 22.23.1 from [`.nvmrc`](../.nvmrc), npm 10.9.8, and an approved cloud-hosted Supabase development project. The current checkout has no Dockerfile or Compose workflow. Start from the [README](../README.md), then link the intended project and follow the [migration commands](commands.md#supabase-migrations-and-types). In Supabase Auth, allow the app's confirmation redirect (locally `http://localhost:3000/auth/confirm`) and configure email confirmation and delivery. A confirmation link that reaches a browser without the PKCE verifier can fail; retry in the browser that started signup.
 
-Use the pinned Node and npm versions. Copy `.env.example` to `.env.local` for a new setup, or add the canvas synchronization entries to your existing file. Set `SUPABASE_SECRET_KEY` to the development project's server-side key and generate a shared server-only `SYNC_TICKET_SECRET` with `openssl rand -hex 32`. Both processes read the shared ticket secret. The standalone process reads `.env` and `.env.local`, with shell environment variables taking precedence.
+## Environment
 
-```sh
-npm ci
-npm run dev:all
-```
+Copy [`.env.example`](../.env.example) to `.env.local` on a fresh setup. Keep actual configuration out of Git. The standalone Node process reads `.env` and `.env.local` if present. Shell values take precedence. Both processes need the same ticket secret.
 
-Alternatively run `npm run dev` and `npm run sync` in separate terminals. Open `http://localhost:3000`. Check the sync process with `curl --fail http://127.0.0.1:3001/health`.
+| Variable | Development value or purpose |
+|---|---|
+| `NEXT_PUBLIC_APP_URL` | `http://localhost:3000`. App origin and auth redirects. |
+| `NEXT_PUBLIC_SUPABASE_URL` | Development project URL. |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Browser-capable key. RLS still applies. |
+| `SUPABASE_SECRET_KEY` | Server only. Required by the sync process, privileged thumbnail operations and the AI limiter. |
+| `NEXT_PUBLIC_SYNC_SERVER_URL` | `ws://localhost:3001`. Browser-reachable socket base. |
+| `SYNC_SERVER_INTERNAL_URL` | `http://127.0.0.1:3001`. Private board deletion endpoint base. |
+| `SYNC_TICKET_SECRET` | Shared server-only signing secret, at least 32 bytes. Generate locally with `openssl rand -hex 32`. |
+| `SYNC_HOST`, `SYNC_PORT` | Default listener `127.0.0.1:3001`. |
+| `SYNC_ALLOWED_ORIGINS` | Exact comma-separated HTTP(S) origins. Falls back to app origin, then localhost on port 3000. |
+| `SYNC_DATA_DIR` | `.sync-data` by default. Durable writable directory, one sync process per directory. |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Lazy AI config. The example and historical live verification use `gemini-3.1-flash-lite`. |
+| `AI_TIMEOUT_MS`, `AI_REQUESTS_PER_MINUTE`, `AI_REQUESTS_PER_DAY`, `AI_MAX_CONCURRENT` | Defaults 30000, 5, 30 and 1. Validated by [getAIConfig](../lib/ai/config.ts). |
+| `AI_SMOKE_ACCESS_TOKEN`, `AI_SMOKE_BOARD_ID` | Optional live CLI only. Use a short-lived owner session and disposable board. |
 
-The browser connects to `NEXT_PUBLIC_SYNC_SERVER_URL` and its page origin must match an entry in `SYNC_ALLOWED_ORIGINS`. For example, if you open the app on `127.0.0.1`, configure that origin and a reachable WebSocket URL. Next.js uses `SYNC_SERVER_INTERNAL_URL` to coordinate board deletion. Keep the internal endpoint private. The sync listener defaults to `127.0.0.1:3001`.
+## Troubleshooting
 
-Each board's document is stored under `SYNC_DATA_DIR` (default `.sync-data`). Keep that directory across restarts and run a single sync process per directory. Dashboard deletion requires the sync service and closes its room before removing the board row. Periodic reconciliation revokes access after out-of-band removals and retries orphaned file cleanup. During a brief disconnect, tldraw can retry pending edits while the tab stays open. Reloading or closing the tab can lose edits the server has yet to receive.
+| Symptom | Cause or next check |
+|---|---|
+| Both processes exit from `npm run dev:all` | `concurrently --kill-others` stops the peer when one process exits. Check the first error. A blank `SUPABASE_SECRET_KEY` stops sync startup; use the server-side key and restart. A missing optional `.env` file alone is harmless. |
+| Board loads but sync fails | Check sync health, the ticket POST, the exact browser origin, and that both processes share the ticket secret. `localhost` and `127.0.0.1` are distinct browser origins. Avoid printing the socket query string. |
+| Board not found | Sign in as its owner. An existing SQLite file does not make a deleted or inaccessible board available. |
+| Preview missing or stale | Keep the editor open and connected through the debounce and possible 30-second write delay. Return to the dashboard to obtain fresh signed URLs. Preview failure is independent of persistence. |
+| Gemini HTTP 400 on complex structured schema | M3 live verification exposed provider schema complexity limits. Flowchart provider schemas omit large array bounds. Strict Zod limits still apply after generation. |
+| SQLite experimental warning | Node 22 emits it for `node:sqlite`; the sync process can still run. |
+| Styling build error from the early Tailwind loader | The repository replaced the dedicated loader with `@tailwindcss/postcss` in [postcss.config.mjs](../postcss.config.mjs). Turbopack remains enabled. See [decisions](decisions.md). |
 
-## Apply board thumbnails
-
-With the intended development project linked, inspect the migration plan before applying it. The migration adds nullable thumbnail metadata and a private `board-thumbnails` bucket. It leaves existing board write grants in place.
-
-```sh
-npx supabase db push --remote --dry-run --skip-vault
-npx supabase db push --remote --skip-vault
-npx supabase gen types typescript --remote --schema public > /tmp/ai-whiteboard-db-types.ts &&
-  mv /tmp/ai-whiteboard-db-types.ts types/database.ts
-```
-
-Board previews are derived from the first page and written after edits settle while the editor is connected. A new preview can take up to the 30-second write interval after a previous one. Keep the editor open until the preview has had time to upload. The dashboard signs private previews at render time and shows its existing placeholder if the image cannot load. Dashboard board deletion removes the board's thumbnail objects on a best-effort basis.
-
-## Gemini structured output
-
-AI is server-only. Set `GEMINI_API_KEY` and `GEMINI_MODEL` in `.env.local` when using AI. The recommended economical model is [Gemini 3.1 Flash-Lite](https://aistudio.google.com/docs/models/gemini-3.1-flash-lite), whose stable identifier is `gemini-3.1-flash-lite` and which supports structured output. Keep the Gemini and Supabase secret keys server-side. AI limits default to `AI_TIMEOUT_MS=30000`, `AI_REQUESTS_PER_MINUTE=5`, `AI_REQUESTS_PER_DAY=30`, and `AI_MAX_CONCURRENT=1`.
-
-On an approved linked Supabase project, inspect and apply the rate-limit migration and regenerate the public types:
-
-```sh
-npx supabase db push --remote --dry-run --skip-vault
-npx supabase db push --remote --skip-vault
-npx supabase gen types typescript --remote --schema public > /tmp/ai-whiteboard-db-types.ts &&
-  mv /tmp/ai-whiteboard-db-types.ts types/database.ts
-```
-
-For the optional live smoke test, set `AI_SMOKE_ACCESS_TOKEN` to a short-lived Supabase session access token for an authorized test account and `AI_SMOKE_BOARD_ID` to a board it owns. The command verifies ownership, acquires a rate-limit lease, and sends a fixed synthetic prompt that does not read canvas content:
-
-```sh
-npm run ai:smoke
-```
-
-The smoke test uses live Gemini quota. Automated tests mock Gemini and run the rate-limit SQL against a disposable PostgreSQL engine. Request cancellation aborts the SDK HTTP call. Gemini may continue processing it and bill for usage, so timed-out requests retain their concurrency lease until its short expiry. [Gemini SDK cancellation](https://googleapis.github.io/js-genai/release_docs/interfaces/types.GenerateContentConfig.html#abortsignal)
+See [commands](commands.md) for health checks, optional smoke tests and CI equivalents.

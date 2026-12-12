@@ -1,115 +1,30 @@
 # AI Whiteboard
 
-An AI-powered collaborative whiteboard designed to help individuals and teams visualize ideas, generate diagrams, brainstorm and collaborate in real time.
+An infinite whiteboard with editable AI-generated flowcharts and sticky notes, plus summaries of the current page. M0–M3 are implemented. Boards are owner-only and synchronize between sessions of the same owner. Cross-user sharing and production deployment are planned.
 
-**Status:** Under active development.
+## Run locally
 
-## Planned Features
-
-- Infinite canvas with drawing and diagramming tools.
-- AI-powered text-to-flowchart generation.
-- AI-assisted brainstorming using sticky notes.
-- Board summarization.
-- User authentication and board management.
-- Persistent whiteboards.
-- Role-based board sharing.
-- Real-time collaboration.
-
-## Tech Stack
-
-| Layer | Technology |
-|---|---|
-| Frontend | Next.js, React, TypeScript |
-| Styling | Tailwind CSS |
-| Canvas | tldraw (planned) |
-| Backend | Next.js Route Handlers |
-| Database | Supabase PostgreSQL |
-| Authentication | Supabase Auth |
-| Realtime | Supabase Realtime (planned) |
-| AI | Google Gemini |
-| Validation | Zod |
-| Containerization | Docker, Docker Compose |
-| Deployment | Vercel (planned) |
-
-## Prerequisites
-
-For native development:
-
-- Node.js 22.23.1
-- npm 10.9.8
-- Git
-
-For containerized execution:
-
-- Docker
-- Docker Compose
-
-A cloud-hosted Supabase project is required for database and authentication features. A Gemini API key will be required for AI features.
-
-## Getting Started
-
-Clone the repository and navigate to the project directory.
-
-Create your environment configuration:
-
-```bash
-cp .env.example .env.local
-```
-
-Populate the required environment variables in `.env.local`.
-
-### Option 1: Native Development
+Use Node.js **22.23.1** and npm **10.9.8**, with Git and an approved development Supabase project. Gemini credentials are needed for AI features only.
 
 ```bash
 nvm use
 npm ci
-npm run dev
+cp -n .env.example .env.local
 ```
 
-### Option 2: Docker
+Fill in the development project's settings and the shared sync ticket secret, then follow the [development guide](docs/development.md) for migrations and auth redirects.
 
 ```bash
-docker compose --env-file .env.local up -d --build
+npm run dev:all
 ```
 
-Open http://localhost:3000.
-
-## Quality Checks
-
-```bash
-npm run lint
-npm run typecheck
-npm run check
-npm run build
-```
-
-## Health Check
-
-```bash
-curl http://localhost:3000/api/health
-```
-
-Expected response:
-
-```json
-{"status":"ok","service":"ai-whiteboard"}
-```
+Open <http://localhost:3000>. The separate Node sync server listens on port 3001 by default. Keep its SQLite data directory across restarts.
 
 ## Documentation
 
-- [Project Overview](docs/overview.md)
-- [Architecture](docs/architecture.md)
-- [Development Guide](docs/development.md)
-- [Command Reference](docs/commands.md)
-- [Database Design](docs/database.md)
-- [API Reference](docs/api.md)
-- [Architecture Decisions](docs/decisions.md)
-- [Roadmap](docs/roadmap.md)
-- [Testing](docs/testing.md)
-- [Security](docs/security.md)
-
-## Development Approach
-
-The project is developed incrementally through milestone-based implementation, with an emphasis on maintainability, reproducibility, security and engineering fundamentals.
-
-See the [roadmap](docs/roadmap.md) for implementation progress.
+- [Overview and scope](docs/overview.md) · [Roadmap](docs/roadmap.md)
+- [Architecture](docs/architecture.md) · [Decisions](docs/decisions.md)
+- [Development setup](docs/development.md) · [Command reference](docs/commands.md)
+- [API](docs/api.md) · [Database and storage](docs/database.md) · [Security](docs/security.md)
+- [Testing and verification](docs/testing.md)
+- [Learning notes](docs/learning/README.md) · [Interview questions](docs/interview-questions.md)
