@@ -5,12 +5,17 @@ import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "r
 import { Sparkles } from "lucide-react";
 import type { Editor } from "tldraw";
 
+import type { Collaborator } from "@/lib/collaboration/identity";
 import type { BoardRole } from "@/lib/boards/permissions";
 import { Button } from "@/components/ui/button";
 import { RegisterAssistantEditor } from "./ai/editor-context";
 import { EditorHeader } from "./editor-header";
 
 const AssistantPanel = dynamic(() => import("./ai/assistant-panel").then((module) => module.AssistantPanel), {
+  ssr: false,
+});
+
+const CollaboratorControl = dynamic(() => import("./collaborator-control").then((module) => module.CollaboratorControl), {
   ssr: false,
 });
 
@@ -29,9 +34,10 @@ type EditorShellProps = {
   title: string;
   children: ReactNode;
   role?: BoardRole;
+  collaborator?: Collaborator;
 };
 
-export function EditorShell({ boardId, title, children, role = "owner" }: EditorShellProps) {
+export function EditorShell({ boardId, title, children, role = "owner", collaborator }: EditorShellProps) {
   const [editor, setEditor] = useState<Editor | null>(null);
   const desktop = useSyncExternalStore(subscribeDesktop, isDesktop, serverDesktop);
   const viewport = desktop ? "desktop" : "mobile";
@@ -47,7 +53,7 @@ export function EditorShell({ boardId, title, children, role = "owner" }: Editor
   return (
     <RegisterAssistantEditor.Provider value={setEditor}>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <EditorHeader boardId={boardId} title={title} role={role} assistant={
+        <EditorHeader boardId={boardId} title={title} role={role} collaborators={collaborator && <CollaboratorControl editor={editor} self={collaborator} />} assistant={
           <Button
             ref={trigger}
             variant="outline"

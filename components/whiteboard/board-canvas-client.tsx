@@ -1,5 +1,7 @@
 "use client";
 
+import type { Collaborator } from "@/lib/collaboration/identity";
+
 import "tldraw/tldraw.css";
 
 import { useContext, useLayoutEffect, useState } from "react";
@@ -98,7 +100,7 @@ function BoardCanvasEditor({ store, boardId, readOnly }: { store: TLStore; board
   );
 }
 
-type BoardCanvasClientProps = { boardId: string; readOnly?: boolean };
+type BoardCanvasClientProps = { boardId: string; readOnly?: boolean; collaborator?: Collaborator };
 
 function CanvasConnectionError({ denied }: { denied: boolean }) {
   return (
@@ -116,13 +118,14 @@ function CanvasConnectionError({ denied }: { denied: boolean }) {
 function ConnectedCanvas({
   boardId,
   readOnly,
+  collaborator,
   ticketFailure,
   onTicketFailure,
 }: BoardCanvasClientProps & {
   ticketFailure: TicketFailure | null;
   onTicketFailure: (failure: TicketFailure | null) => void;
 }) {
-  const connection = useBoardDocument(boardId, onTicketFailure);
+  const connection = useBoardDocument(boardId, onTicketFailure, collaborator);
 
   if (connection.status === "error") {
     const error = connection.error;

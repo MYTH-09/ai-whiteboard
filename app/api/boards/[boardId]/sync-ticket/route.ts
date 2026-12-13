@@ -10,13 +10,13 @@ export async function POST(
 ) {
   try {
     const { boardId } = await params;
-    const { board, userId, role, accessVersion } = await requireBoardAccess(boardId, "read");
+    const { board, userId, role, accessVersion, name } = await requireBoardAccess(boardId, "read");
     const ticket = await signBoardTicket(
       ticketKey(process.env.SYNC_TICKET_SECRET),
       connectAudience,
       userId,
       board.id,
-      { role, accessVersion },
+      { role, accessVersion, name },
     );
     return Response.json({ ticket }, { headers });
   } catch (error) {

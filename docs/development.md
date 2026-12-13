@@ -39,3 +39,7 @@ See [commands](commands.md) for health checks, optional smoke tests and CI equiv
 ## Sharing setup
 
 Apply the approved member directory migration using the [migration workflow](commands.md#supabase-migrations-and-types). It uses the existing server-only `SUPABASE_SECRET_KEY`. No additional environment values are required. To check the workflow, open a board as its owner, open **Share**, and add an existing registered account by exact email. Check role changes and confirmed removal in the roster. A copied link is the regular board URL. Sign in separately as the member to test dashboard discovery and their canvas permissions. Restart both Next.js and the sync server after updating to Step 3 so ticket claims and WebSocket enforcement agree.
+
+## Check presence locally
+
+Start both services as usual. Use separate browser profiles for different test identities and a second tab for one identity. The collaborator button shows the connected count and its roster. Move the pointer and select a shape on the same page to see native overlays, or choose **Follow** to track another viewport. Closing a tab can leave its last presence visible briefly during the SDK reconnection grace period. No new environment variables or migrations are needed.

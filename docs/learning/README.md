@@ -9,4 +9,6 @@ Start with the runnable application and follow one user action through the layer
 
 5. [M4 · Sharing and authorization](M4-sharing-and-authorization.md) — roles, database policies, socket read-only and revocation.
 
+6. [M5 Step 1 · Presence and collaboration](M5-presence-and-collaboration.md) — native presence, collaborator identity, cursors and cleanup.
+
 Use the [command reference](../commands.md) when revisiting the project, then try the [interview questions](../interview-questions.md).

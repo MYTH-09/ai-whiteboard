@@ -140,7 +140,7 @@ export function createSyncServer({
           room.handleSocketConnect({
             sessionId: `${claims.sub}:${sessionId}:${storeId}`,
             socket: client,
-            meta: { userId: claims.sub, ...access },
+            meta: { userId: claims.sub, name: claims.name ?? "Collaborator", ...access },
             isReadonly: access.role === "viewer",
             objectAccess: "read",
           });

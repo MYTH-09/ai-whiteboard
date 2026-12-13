@@ -3,6 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 import { createClient } from "@/lib/supabase/server";
+import { collaboratorName } from "@/lib/collaboration/identity";
 import { BoardError } from "./errors";
 import { hasBoardPermission, type BoardPermission, type BoardRole } from "./permissions";
 import { boardIdSchema } from "./validation";
@@ -20,7 +21,8 @@ async function resolveBoardAccess(boardId: string, session?: Session) {
   const { data: { user }, error: authError } = await client.auth.getUser(session?.accessToken);
   if (authError || !user) throw new BoardError("UNAUTHENTICATED", "You must be signed in");
 
-  const missing = { userId: user.id, board: null, role: null, accessVersion: null } as const;
+  const name = collaboratorName(user.email, user.user_metadata);
+  const missing = { name, userId: user.id, board: null, role: null, accessVersion: null } as const;
   if (!boardIdSchema.safeParse(boardId).success) return missing;
 
   const { data: board, error: boardError } = await client.from("boards")
@@ -28,7 +30,7 @@ async function resolveBoardAccess(boardId: string, session?: Session) {
   if (boardError) throw lookupFailed();
   if (!board) return missing;
   if (board.owner_id === user.id) {
-    return { userId: user.id, board, role: "owner" as const, accessVersion: null };
+    return { name, userId: user.id, board, role: "owner" as const, accessVersion: null };
   }
 
   const { data: member, error: memberError } = await client.from("board_members")
@@ -36,7 +38,7 @@ async function resolveBoardAccess(boardId: string, session?: Session) {
   if (memberError) throw lookupFailed();
 
   if (!member || (member.role !== "editor" && member.role !== "viewer")) return missing;
-  return { userId: user.id, board, role: member.role as "editor" | "viewer", accessVersion: member.access_version };
+  return { name, userId: user.id, board, role: member.role as "editor" | "viewer", accessVersion: member.access_version };
 }
 
 export async function resolveBoardRole(boardId: string): Promise<{ userId: string; role: BoardRole | null }> {

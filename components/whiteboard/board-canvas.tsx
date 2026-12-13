@@ -1,5 +1,7 @@
 "use client";
 
+import type { Collaborator } from "@/lib/collaboration/identity";
+
 import dynamic from "next/dynamic";
 
 const BoardCanvasClient = dynamic(
@@ -21,8 +23,9 @@ const BoardCanvasClient = dynamic(
 type BoardCanvasProps = {
   boardId: string;
   readOnly?: boolean;
+  collaborator?: Collaborator;
 };
 
-export function BoardCanvas({ boardId, readOnly }: BoardCanvasProps) {
-  return <BoardCanvasClient key={boardId} boardId={boardId} readOnly={readOnly} />;
+export function BoardCanvas({ boardId, readOnly, collaborator }: BoardCanvasProps) {
+  return <BoardCanvasClient key={boardId} boardId={boardId} readOnly={readOnly} collaborator={collaborator} />;
 }

@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { useSync } from "@tldraw/sync";
-import { type TLAssetStore } from "tldraw";
+import type { Collaborator } from "@/lib/collaboration/identity";
+import { createUserId, getDefaultUserPresence, type TLAssetStore, type TLStore, type TLUser } from "tldraw";
 
 const disabledAssetStore: TLAssetStore = {
   async upload() {
@@ -14,6 +15,7 @@ export type TicketFailure = "unauthorized" | "unavailable";
 export function useBoardDocument(
   boardId: string,
   onTicketFailure: (failure: TicketFailure | null) => void,
+  collaborator?: Collaborator,
 ) {
   const uri = useCallback(async () => {
     let denied = false;
@@ -37,5 +39,12 @@ export function useBoardDocument(
     }
   }, [boardId, onTicketFailure]);
 
-  return useSync({ uri, assets: disabledAssetStore });
+  const { userId, name, color } = collaborator ?? {};
+  const getUserPresence = useCallback((store: TLStore, user: TLUser) => {
+    const presence = getDefaultUserPresence(store, user);
+    if (!presence || !userId || !name || !color) return presence;
+    return { ...presence, userId: createUserId(userId), userName: name, color, chatMessage: "" };
+  }, [userId, name, color]);
+
+  return useSync({ uri, assets: disabledAssetStore, getUserPresence });
 }

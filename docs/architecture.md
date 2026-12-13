@@ -104,3 +104,7 @@ sequenceDiagram
         M->>S: Upgrade with current claims
     end
 ```
+
+## Native collaborator presence
+
+Next.js includes a normalized display name in the board connection ticket. The sync server stamps native presence identity fields from verified session metadata before tldraw processes them. The SDK broadcasts transient `instance_presence` records on the same board socket that carries document diffs. The header groups live presence by user UUID and leaves cursor rendering, current-page selection overlays and viewport following to tldraw. See [M5 presence and collaboration](learning/M5-presence-and-collaboration.md).

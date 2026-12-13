@@ -179,7 +179,7 @@ describe("getBoard", () => {
 
     expect(mocks.eq).toHaveBeenCalledWith("id", boardId);
 
-    expect(result).toEqual({ board, userId, role: "owner", accessVersion: null });
+    expect(result).toEqual({ board, userId, role: "owner", accessVersion: null, name: "Collaborator" });
   });
 
   it("rejects invalid board IDs", async () => {

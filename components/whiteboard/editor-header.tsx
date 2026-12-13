@@ -11,10 +11,11 @@ type EditorHeaderProps = {
   boardId: string;
   title: string;
   assistant?: ReactNode;
+  collaborators?: ReactNode;
   role?: BoardRole;
 };
 
-export function EditorHeader({ boardId, title, assistant, role = "owner" }: EditorHeaderProps) {
+export function EditorHeader({ boardId, title, assistant, collaborators, role = "owner" }: EditorHeaderProps) {
   return (
     <header className="relative z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b bg-card px-3 sm:px-4">
       <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -37,6 +38,7 @@ export function EditorHeader({ boardId, title, assistant, role = "owner" }: Edit
 
       <div className="flex shrink-0 items-center gap-2">
         {assistant}
+        {collaborators}
         {role === "owner" && <ShareDialog key={boardId} boardId={boardId} />}
         <ThemeToggle />
       </div>

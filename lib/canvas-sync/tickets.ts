@@ -11,6 +11,7 @@ const claimsSchema = z.object({
   role: z.enum(["owner", "editor", "viewer"]),
   accessVersion: z.uuid().nullable(),
   memberId: z.uuid().optional(),
+  name: z.string().min(1).max(80).refine((name) => !/[@\p{Cc}\p{Cf}]/u.test(name)).optional(),
   exp: z.number().int(),
 });
 
@@ -30,7 +31,7 @@ export async function signBoardTicket(
   audience: BoardTicketAudience,
   userId: string,
   boardId: string,
-  access: { role: BoardRole; accessVersion: string | null; memberId?: string } = { role: "owner", accessVersion: null },
+  access: { role: BoardRole; accessVersion: string | null; memberId?: string; name?: string } = { role: "owner", accessVersion: null },
 ) {
   return new SignJWT({ boardId, ...access })
     .setProtectedHeader({ alg: algorithm, typ: "JWT" })

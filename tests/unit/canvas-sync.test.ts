@@ -161,7 +161,7 @@ it("checks live ownership and origin before opening a room, then revokes access 
   expect(readdirSync(directory)).toEqual([]);
 });
 
-it("enforces viewer writes on the native protocol and refreshes only changed sessions", async () => {
+it("stamps native presence within its room, rejects viewer writes and refreshes changed sessions", async () => {
   const directory = tempDirectory();
   const editorVersion = "550e8400-e29b-41d4-a716-446655440004";
   const viewerVersion = "550e8400-e29b-41d4-a716-446655440005";
@@ -169,7 +169,8 @@ it("enforces viewer writes on the native protocol and refreshes only changed ses
   const { RecordOpType, getTlsyncProtocolVersion } = await import("@tldraw/sync-core") as unknown as {
     RecordOpType: { Put: "put" }; getTlsyncProtocolVersion: () => number;
   };
-  const { createTLSchema } = await import("tldraw");
+  const { createTLSchema, createUserId, InstancePresenceRecordType } = await import("tldraw");
+  const { collaboratorColor } = await import("@/lib/collaboration/identity");
   let membership: { role: "editor" | "viewer"; accessVersion: string } | null =
     { role: "viewer", accessVersion: viewerVersion };
   const running = createSyncServer({
@@ -195,9 +196,9 @@ it("enforces viewer writes on the native protocol and refreshes only changed ses
       method: "POST", headers: { Authorization: `Bearer ${ticket}` },
     });
 
-  const socket = (ticket: string) => {
+  const socket = (ticket: string, boardId = board) => {
     const params = new URLSearchParams({ ticket, sessionId: "same-session", storeId: "same-store" });
-    return new WebSocket(`ws://${base}/connect/${board}?${params}`, { origin });
+    return new WebSocket(`ws://${base}/connect/${boardId}?${params}`, { origin });
   };
 
   function receive(client: WebSocket, type: string) {
@@ -215,8 +216,8 @@ it("enforces viewer writes on the native protocol and refreshes only changed ses
     });
   }
 
-  async function connect(ticket: string, readOnly: boolean) {
-    const client = socket(ticket);
+  async function connect(ticket: string, readOnly: boolean, boardId = board) {
+    const client = socket(ticket, boardId);
     await once(client, "open");
     const ready = receive(client, "connect");
     client.send(JSON.stringify({
@@ -242,16 +243,40 @@ it("enforces viewer writes on the native protocol and refreshes only changed ses
   }
 
   const ownerTicket = await signBoardTicket(secret, connectAudience, owner, board);
-  const firstViewerTicket = await signBoardTicket(secret, connectAudience, outsider, board, membership);
+  const firstViewerTicket = await signBoardTicket(secret, connectAudience, outsider, board, { ...membership, name: "Verified Viewer" });
   const ownerSocket = await connect(ownerTicket, false);
   const viewerSocket = await connect(firstViewerTicket, true);
-  expect((await push(viewerSocket, "Rejected viewer write", 1)).result.action).toBe("discard");
+  const otherTicket = await signBoardTicket(secret, connectAudience, owner, second);
+  const other = await connect(otherTicket, false, second);
+  const otherEvents: string[] = [];
+  other.on("message", (data) => otherEvents.push(data.toString()));
+
+  const impersonation = InstancePresenceRecordType.create({
+    userId: createUserId(owner), userName: "Fake Owner", color: "#000000",
+    currentPageId: PageRecordType.createId("page"), meta: { role: "owner", unwanted: "metadata" },
+  });
+  const presencePatch = receive(ownerSocket, "patch");
+  const viewerAttempt = PageRecordType.create({ name: "Rejected viewer write", index: getIndexAbove(ZERO_INDEX_KEY) });
+  const viewerResult = receive(viewerSocket, "push_result");
+  viewerSocket.send(JSON.stringify({
+    type: "push", clientClock: 1, presence: ["put", impersonation],
+    diff: { [viewerAttempt.id]: ["put", viewerAttempt] },
+  }));
+  expect((await viewerResult).action).toBe("discard");
+  const updates = Object.values((await presencePatch).diff as Record<string, unknown>);
+  expect(updates).toContainEqual(["put", expect.objectContaining({
+    userId: createUserId(outsider), userName: "Verified Viewer", color: collaboratorColor(outsider),
+    meta: { role: "viewer" },
+  })]);
+  expect(otherEvents.join(" ")).not.toContain("Verified Viewer");
   expect((await notify(ownerTicket)).status).toBe(401);
   expect((await notify(updateTicket, owner)).status).toBe(401);
   membership = { role: "editor", accessVersion: editorVersion };
   const upgraded = once(viewerSocket, "close");
+  const presenceRemoved = receive(ownerSocket, "patch");
   expect((await notify()).status).toBe(204);
   await upgraded;
+  expect(Object.values((await presenceRemoved).diff as Record<string, unknown>)).toContainEqual(["remove"]);
   await rejectUpgrade(firstViewerTicket);
 
   const editorTicket = await signBoardTicket(secret, connectAudience, outsider, board, membership);
@@ -283,8 +308,9 @@ it("enforces viewer writes on the native protocol and refreshes only changed ses
 
   const rooms = createRooms(directory);
   try {
-    const names = rooms.open(board, owner).getCurrentSnapshot().documents
-      .flatMap(({ state }) => state.typeName === "page" && "name" in state ? [state.name] : []);
+    const documents = rooms.open(board, owner).getCurrentSnapshot().documents;
+    expect(documents.every(({ state }) => state.typeName !== "instance_presence")).toBe(true);
+    const names = documents.flatMap(({ state }) => state.typeName === "page" && "name" in state ? [state.name] : []);
     expect(names).toContain("Accepted editor write");
     expect(names).not.toContain("Rejected viewer write");
     expect(names).not.toContain("Rejected downgraded write");

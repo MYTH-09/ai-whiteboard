@@ -7,7 +7,9 @@ import { NodeSqliteWrapper, SQLiteSyncStorage, TLSocketRoom } from "@tldraw/sync
 import type { BoardRole } from "../lib/boards/permissions";
 import { boardIdSchema } from "../lib/boards/validation";
 
-export type SessionAccess = { userId: string; role: BoardRole; accessVersion: string | null };
+export type SessionAccess = { userId: string; name: string; role: BoardRole; accessVersion: string | null };
+
+import { stampPresence } from "./presence";
 
 type RoomEntry = {
   room: TLSocketRoom<TLRecord, SessionAccess>;
@@ -58,6 +60,10 @@ export function createRooms(directory: string) {
         const storage = new SQLiteSyncStorage<TLRecord>({ sql: new NodeSqliteWrapper(db) });
         const room = new TLSocketRoom<TLRecord, SessionAccess>({
           storage,
+          onAfterReceiveMessage: (event) => {
+            if (!("message" in event)) throw new Error("Native presence interception unavailable");
+            stampPresence(event.message, event.meta);
+          },
           log: {
             error: () => console.error(JSON.stringify({
               service: "canvas-sync", event: "room_error", boardId,

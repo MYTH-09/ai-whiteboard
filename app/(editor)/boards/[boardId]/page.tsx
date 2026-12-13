@@ -1,3 +1,4 @@
+import { collaboratorColor } from "@/lib/collaboration/identity";
 import { Suspense } from "react";
 
 import type { Metadata } from "next";
@@ -55,10 +56,11 @@ async function BoardContent({ params }: BoardPageProps) {
     throw error;
   }
 
-  const { board, role } = access;
+  const { board, role, userId, name } = access;
+  const collaborator = { userId, name, role, color: collaboratorColor(userId) };
   return (
-    <EditorShell boardId={board.id} title={board.title} role={role}>
-      <BoardCanvas boardId={board.id} />
+    <EditorShell boardId={board.id} title={board.title} role={role} collaborator={collaborator}>
+      <BoardCanvas boardId={board.id} collaborator={collaborator} />
     </EditorShell>
   );
 }
