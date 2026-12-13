@@ -44,7 +44,7 @@ function handleBoardError(error: unknown): BoardActionState {
     }
   }
 
-  console.error("[boards:unexpected]", error);
+  console.error("[boards:unexpected] Board operation failed.");
 
   return {
     status: "error",

@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
-import { WebSocketServer } from "ws";
+import { WebSocketServer, type WebSocket } from "ws";
 
 import { boardIdSchema } from "../lib/boards/validation";
 import { connectAudience, deleteAudience, memberAudience, verifyBoardTicket, type BoardTicketAudience } from "../lib/canvas-sync/tickets";
@@ -41,6 +41,7 @@ export function createSyncServer({
   const rooms = createRooms(dataDirectory);
   const ws = new WebSocketServer({ noServer: true, maxPayload: 1024 * 1024, perMessageDeflate: false });
   const pending = new Set<Duplex>();
+  const transports = new Map<string, WebSocket>();
   let stopping = false;
   let rechecking: Promise<void> | undefined;
   let reconciling: Promise<void> | undefined;
@@ -135,10 +136,17 @@ export function createSyncServer({
       if (claims.exp <= Date.now() / 1000) return reject(socket, 401);
       const room = rooms.open(id, owner);
       ws.handleUpgrade(request, socket, head, (client) => {
+        const sessionIdForRoom = `${claims.sub}:${sessionId}:${storeId}`;
+        const transportId = `${id}:${sessionIdForRoom}`;
+        const previous = transports.get(transportId);
+        transports.set(transportId, client);
+        client.once("close", () => {
+          if (transports.get(transportId) === client) transports.delete(transportId);
+        });
         client.on("error", () => logFailure("websocket_error", id));
         try {
           room.handleSocketConnect({
-            sessionId: `${claims.sub}:${sessionId}:${storeId}`,
+            sessionId: sessionIdForRoom,
             socket: client,
             meta: { userId: claims.sub, name: claims.name ?? "Collaborator", ...access },
             isReadonly: access.role === "viewer",
@@ -146,7 +154,11 @@ export function createSyncServer({
           });
         } catch {
           logFailure("room_connect_failed", id);
-          client.close(1011);
+          client.terminate();
+        } finally {
+          // The SDK detaches the old transport on handover. Close it after the
+          // room has registered the new one so a late close cannot cancel it.
+          previous?.terminate();
         }
       });
     });

@@ -201,3 +201,15 @@ describe("deleteBoardAction", () => {
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 });
+
+it("keeps unexpected repository details out of logs and user-visible errors", async () => {
+  const logger = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    mocks.createBoard.mockRejectedValueOnce(new Error("private backend diagnostic"));
+    const result = await createBoardAction(initialBoardActionState, makeFormData({ title: "Private board" }));
+    expect(result).toEqual({ status: "error", message: "Something went wrong. Please try again." });
+    expect(logger).toHaveBeenCalledExactlyOnceWith("[boards:unexpected] Board operation failed.");
+  } finally {
+    logger.mockRestore();
+  }
+});

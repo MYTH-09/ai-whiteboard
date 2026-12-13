@@ -318,3 +318,34 @@ it("stamps native presence within its room, rejects viewer writes and refreshes 
     rooms.close(board);
   }
 }, 15_000);
+
+it("closes a superseded WebSocket and keeps the replacement and other sessions alive", async () => {
+  const running = createSyncServer({
+    dataDirectory: tempDirectory(), allowedOrigins: new Set([origin]), key: secret,
+    boards: {
+      async owner() { return owner; },
+      async member() { return null; },
+      async deleteOwned() { return false; },
+    },
+  });
+  servers.push(running);
+  running.server.listen(0, "127.0.0.1");
+  await once(running.server, "listening");
+  const address = running.server.address();
+  if (!address || typeof address === "string") throw new Error("Missing test listener.");
+  const base = `ws://127.0.0.1:${address.port}`;
+  const ticket = await signBoardTicket(secret, connectAudience, owner, board);
+  async function open(storeId: string) {
+    const params = new URLSearchParams({ ticket, sessionId: "same-user-tab", storeId });
+    const socket = new WebSocket(`${base}/connect/${board}?${params}`, { origin });
+    await once(socket, "open");
+    return socket;
+  }
+  const first = await open("original-store");
+  const peer = await open("another-store");
+  const firstClosed = once(first, "close");
+  const replacement = await open("original-store");
+  await firstClosed;
+  expect(replacement.readyState).toBe(WebSocket.OPEN);
+  expect(peer.readyState).toBe(WebSocket.OPEN);
+});

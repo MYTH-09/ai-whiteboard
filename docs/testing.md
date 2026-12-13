@@ -79,3 +79,9 @@ CI runs lint, typecheck with Next.js route generation, and Vitest coverage befor
 Automated E2E is future work. A browser suite would exercise protected routes, board management, AI insertion and cross-user permission changes through the real UI. The former Playwright suite passed three scenarios locally. In CI, Chromium installation failed when `ubuntu-latest` selected Ubuntu 26.04, which Playwright 1.58.2 did not support. A separate PR pinned Chromium to Ubuntu 24.04 and reached test execution, where browser assertions still timed out while waiting for the canvas connection or updated board title. [Chromium installation failure](https://github.com/MYTH-09/ai-whiteboard/actions/runs/49069157115) · [Browser assertion failures](https://github.com/MYTH-09/ai-whiteboard/actions/runs/49069937822)
 
 Keep using manual browser smoke checks alongside integration tests. Before restoring browser automation to CI, validate the runner image and browser dependencies, establish explicit application and sync readiness checks, and confirm repeatable behavior on cold runners.
+
+## M6 engineering review regressions
+
+The [sync test](../tests/unit/canvas-sync.test.ts) checks that a replacement WebSocket closes its predecessor and leaves a separate session connected. The [thumbnail cleanup test](../tests/unit/thumbnail-cleanup.test.ts) confirms that a shared cancellation signal reaches both Storage listing and deletion. The [board action test](../tests/unit/boards/actions.test.ts) checks that unexpected backend details are excluded from logs and the public response. All run locally with Vitest. Automated browser E2E remains deferred.
+
+Final local review verification passed lint and typecheck, all 184 Vitest tests, the existing coverage thresholds, and the production build. Coverage was 59.58% statements, 53.84% branches, 52.36% functions and 61.92% lines.

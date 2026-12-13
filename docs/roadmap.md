@@ -8,7 +8,7 @@
 | M3 · AI | Implemented | Gemini structured output, rate limiting, Dagre, brainstorming, semantic summary, responsive assistant, native elbow arrows and handwriting notes. |
 | M4 · Sharing | Implemented | Membership, exact email lookup, sharing dialog, shared dashboard, native viewer sessions, active revocation, role-aware AI and private thumbnails. |
 | M5 · Collaboration | Feature complete | Native synchronization, presence, collaborator list, cursors and follow. Application-specific concurrency and recovery verification moves to M6. |
-| M6 · Reliability | Step 1 implemented | Vitest coverage floors and CI verification. Automated browser E2E is deferred to future work. Failure recovery and broader concurrency belong to Step 2. Performance and security audit belong to Step 3. |
+| M6 · Reliability | Complete for current scope | Vitest coverage, CI verification, engineering review and targeted hardening. Automated browser E2E, larger-scale concurrency and deployment recovery drills are deferred. |
 | M7 · Release | Planned | Licensing clearance, production environment separation, persistent WebSocket/SQLite hosting, backups, deployment/rollback verification, demo and release. |
 
-The [M4 permission matrix](security.md#m4-permissions) defines owners, editors, and viewers. M5 uses the native tldraw synchronization protocol. M6 owns remaining application verification for competing edits, late join and reconnect, permission changes during reconnect, sync restart, and unacknowledged edits. Public deployment remains conditional on tldraw licensing approval.
+The [M4 permission matrix](security.md#m4-permissions) defines owners, editors, and viewers. M5 uses the native tldraw synchronization protocol. Future verification includes larger-scale competing edits, late join, reconnect, sync restart, and unacknowledged edits. Public deployment remains conditional on tldraw licensing approval.

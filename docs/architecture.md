@@ -108,3 +108,7 @@ sequenceDiagram
 ## Native collaborator presence
 
 Next.js includes a normalized display name in the board connection ticket. The sync server stamps native presence identity fields from verified session metadata before tldraw processes them. The SDK broadcasts transient `instance_presence` records on the same board socket that carries document diffs. The header groups live presence by user UUID and leaves cursor rendering, current-page selection overlays and viewport following to tldraw. See [M5 presence and collaboration](learning/M5-presence-and-collaboration.md).
+
+## M6 lifecycle hardening
+
+The sync server tracks the current WebSocket by board and verified session. A same-session replacement closes the superseded transport after tldraw hands over the session. Different tabs retain distinct session IDs. Board deletion also bounds its best-effort thumbnail cleanup with a shared deadline for Storage list and delete calls. SQLite remains authoritative, and the existing reconciliation process handles orphaned canvas files. Broader Storage reconciliation remains future work.

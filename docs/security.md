@@ -58,3 +58,9 @@ AI authorization is checked for each request before admission. Already-admitted 
 ## Collaborator identity
 
 Presence identity, name, color and role come from verified ticket and room metadata. The server overwrites these fields on native presence puts and patches before the SDK handles them. Clients can choose their display name through auth metadata but cannot claim another account UUID or role. Presence is room-scoped and never grants document permissions. Full email addresses and auth metadata are excluded from the presence projection. The SDK intercept is pinned to 5.7.0 and has a raw-protocol impersonation regression test.
+
+## M6 engineering review
+
+The review traced verified identity and role checks through HTTP, Supabase RLS, privileged RPCs, WebSocket admission, AI quotas and thumbnail publication. No critical issue was identified. The confirmed high-priority availability finding was a superseded WebSocket remaining open after session handover. The sync server now terminates that transport while leaving the replacement and unrelated sessions active. Unexpected board-action failures log a fixed diagnostic instead of dumping a thrown object.
+
+Current security boundaries and expiry behavior remain in place. Periodic role checks still provide the fallback after out-of-band changes. Existing signed thumbnail URLs can remain valid until expiry, and distinct-session ingress limits are future capacity work. See the [engineering review](learning/M6-engineering-review.md) for scope and findings.

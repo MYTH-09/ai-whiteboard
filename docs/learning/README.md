@@ -13,4 +13,6 @@ Start with the runnable application and follow one user action through the layer
 
 7. [M6 Step 1 · Testing and CI](M6-testing-and-ci.md) — test layers, coverage, fixtures, CI and deferred browser automation.
 
+8. [M6 engineering review](M6-engineering-review.md) — security boundaries, cleanup, deadlines, and hardening findings.
+
 Use the [command reference](../commands.md) when revisiting the project, then try the [interview questions](../interview-questions.md).

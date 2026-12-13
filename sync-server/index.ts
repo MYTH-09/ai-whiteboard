@@ -65,13 +65,14 @@ const { server, stop } = createSyncServer({
       return { role: data.role, accessVersion: data.access_version };
     },
     async deleteOwned(boardId, owner) {
+      const deadline = AbortSignal.timeout(6_000);
       const { data, error } = await supabase.from("boards")
         .delete().eq("id", boardId).eq("owner_id", owner).select("id")
-        .abortSignal(AbortSignal.timeout(3_000)).maybeSingle();
+        .abortSignal(AbortSignal.any([deadline, AbortSignal.timeout(3_000)])).maybeSingle();
       if (error) throw new Error("Board deletion failed.");
       if (data) {
         try {
-          await removeBoardThumbnails(supabase, boardId);
+          await removeBoardThumbnails(config.NEXT_PUBLIC_SUPABASE_URL, config.SUPABASE_SECRET_KEY, boardId, deadline);
         } catch {
           console.error(JSON.stringify({ service: "canvas-sync", event: "thumbnail_cleanup_failed", boardId }));
         }
