@@ -58,3 +58,24 @@ The consolidated local Chromium smoke used separate authenticated owner, editor 
 The [identity tests](../tests/unit/collaborator-identity.test.ts) cover normalization, deterministic color, unique-user grouping, role updates and client patch stamping. The [room protocol test](../tests/unit/canvas-sync.test.ts) sends viewer presence that claims another account and role. It verifies server-authored identity, board isolation, role transitions, viewer write rejection and exclusion from SQLite.
 
 At the M5 Step 1 checkpoint, lint/typecheck and all 175 tests passed. The isolated Chromium smoke used three authenticated fixture identities, two tabs for one user, local Next.js and sync processes, and mocked Gemini. It verified role/name display, cursor movement and color, remote selection and follow, viewer read-only mode, one-tab disconnect, offline/reconnect, active downgrade and removal, light/dark and mobile layouts, AI insertion, and native formatting. The restart preserved the inserted shape in SQLite and rebuilt the roster from active sessions. No presence records persisted.
+
+## M6 testing foundation
+
+The unit and integration suite uses Node, jsdom, PGlite and the real native sync server in disposable SQLite directories. `npm run test:coverage` runs the suite and writes HTML, LCOV and machine-readable summary reports to `coverage/`. The scope covers `app/`, `lib/`, `components/`, `sync-server/` and `proxy.ts`. Type declarations are excluded. Test code, third-party packages, generated reports and framework build output are outside this application scope.
+
+| Coverage scope | Statements | Branches | Functions | Lines |
+|---|---:|---:|---:|---:|
+| Original baseline | 56.27% | 50.50% | 49.37% | 57.82% |
+| Expanded baseline including sync server and proxy | 56.69% | 51.97% | 50.36% | 58.64% |
+| M6 Step 1 final | 58.81% | 53.38% | 51.82% | 61.17% |
+| Regression floors | 56% | 51% | 50% | 58% |
+
+The floors round down from the comparable expanded baseline. Review per-file misses in security-sensitive code even if the global floor passes. Raise floors when improvements are sustained. Do not exclude production code to make a threshold pass.
+
+### Playwright
+
+Run `npx playwright install chromium` and `npm run test:e2e`. The Chromium project runs one worker, isolates account sessions in browser contexts and limits CI retries to one. The test harness copies application sources into a disposable workspace without local environment files and starts the real Next.js app and native sync server there. SQLite files are scoped to that run. The loopback HTTP fixture stands in for Supabase Auth and PostgREST. The Gemini transport returns scenario-specific JSON consumed by the real application validation and admission path. Real Supabase RLS and rate-limit SQL are exercised separately in PGlite. Browser tests do not verify Supabase email delivery, its hosted service behavior or binary Storage.
+
+Traces and screenshots are retained on failure. Open the HTML report with `npx playwright show-report`. CI runs coverage, production build and E2E in separate jobs, with coverage and browser failure artifacts. It does not connect to hosted Supabase or real Gemini.
+
+The final local run passed lint/typecheck, 181 Vitest tests with coverage, the production build, and all three Chromium scenarios. The browser cases covered protected routes and logout, owner board CRUD, drawing across reload, all three mocked AI workflows, and shared dashboard discovery with live viewer restrictions, role changes, revocation and roster updates. GitHub Actions verification remains pending. See [M6 testing and CI](learning/M6-testing-and-ci.md).

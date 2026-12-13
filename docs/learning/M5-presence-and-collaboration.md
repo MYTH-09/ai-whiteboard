@@ -63,3 +63,11 @@ The native SDK allows roughly five seconds of reconnection grace after socket ca
 No presence-specific database queries run for pointer movement. The native socket carries cursor updates at the SDK's sync rate. Name or account changes are picked up on fresh ticket issuance. The room hook behavior depends on the pinned SDK, so rerun the raw protocol regression when upgrading tldraw.
 
 SDK references [useSync](https://tldraw.dev/reference/sync/useSync) and [TLSocketRoom](https://tldraw.dev/reference/sync-core/TLSocketRoom).
+
+## Native synchronization and the M6 handoff
+
+The installed tldraw 5.7.0 `TLSyncClient` applies edits optimistically. It displays a local edit immediately and sends record diffs to the server. The room validates document writes, applies them to authoritative storage and sends acknowledgments and peer patches. The client temporarily reverses speculative edits, applies server results, then reapplies pending local work. This rebase handles overlapping updates without application conflict-resolution code. A visible local edit is not proof the server accepted it.
+
+On reconnect, the SDK provides a last-known server clock. The room returns incremental document changes when it has enough history, or a fresh document hydration when it does not. The client replaces old peer presence and replays surviving speculative document changes from the live store. Closing the tab can lose edits that the server did not receive. A role change can also cause pending writes to be discarded.
+
+The application owns authenticated ticket issuance and renewal, membership and revocation checks, one authoritative room per board, SQLite durability and connection feedback. The SDK owns the transport lifecycle, diff protocol, optimistic rebase and presence replication. M5 feature work is complete. M6 tracks application tests for overlapping edits and convergence, late join, permission changes during reconnect, process restarts, and user feedback when pending edits cannot be recovered.

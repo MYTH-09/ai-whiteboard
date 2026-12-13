@@ -43,3 +43,9 @@ Apply the approved member directory migration using the [migration workflow](com
 ## Check presence locally
 
 Start both services as usual. Use separate browser profiles for different test identities and a second tab for one identity. The collaborator button shows the connected count and its roster. Move the pointer and select a shape on the same page to see native overlays, or choose **Follow** to track another viewport. Closing a tab can leave its last presence visible briefly during the SDK reconnection grace period. No new environment variables or migrations are needed.
+
+## Testing on a fresh checkout
+
+Use the pinned Node and npm from the repository. Install once with `npm ci`, then run `npm run check` and `npm run test:coverage`. For browser verification install Chromium with `npx playwright install chromium`, then run `npm run test:e2e` or `npm run test:e2e:ui`. Linux CI also installs browser OS libraries with `npx playwright install --with-deps chromium`.
+
+The browser harness launches its own services on loopback ports 3210–3212 and uses synthetic accounts. Keep those ports available. It overrides the application endpoints and credentials required by the suites, uses a disposable workspace with temporary SQLite data, and cleans up on shutdown. Prefer running coverage and the browser suite sequentially locally. The production build job uses loopback public placeholders and does not start services or require secrets.

@@ -11,4 +11,6 @@ Start with the runnable application and follow one user action through the layer
 
 6. [M5 Step 1 · Presence and collaboration](M5-presence-and-collaboration.md) — native presence, collaborator identity, cursors and cleanup.
 
+7. [M6 Step 1 · Testing and CI](M6-testing-and-ci.md) — test layers, coverage, fixtures, Playwright and CI.
+
 Use the [command reference](../commands.md) when revisiting the project, then try the [interview questions](../interview-questions.md).
