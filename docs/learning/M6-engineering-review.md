@@ -30,3 +30,33 @@ Native tldraw reconnects and reapplies pending local edits where possible. Closi
 Avoid optimization without evidence. The assistant already blocks duplicate submissions, the thumbnail scheduler coalesces edits, and the collaborator header uses an equality check to avoid rendering for pointer-only changes. Periodic authorization still does lookups for each open room and active unique member. SQLite orphan reconciliation scans stored board IDs. A very large workspace can increase both costs, so measure them before changing the architecture.
 
 Deferred work includes ingress connection budgets for large numbers of distinct sessions, a plan for reviewing orphaned thumbnail objects after out-of-band deletes or ambiguous Storage failures, deployment backup and recovery drills, and browser automation. Already-issued signed thumbnail URLs can remain usable for up to 120 seconds. No hosted settings were verified or changed in this review.
+
+## Trace the lifetime of a replacement socket
+
+A room's logical session can move to another physical socket. tldraw handles the logical handover. The application tracks the active transport for the board/session pair. After successful handover it terminates the previous socket, and the old close listener can remove the map entry only if it still owns that entry. Otherwise a late close from A could clear the entry now owned by B. [Sync server](../../sync-server/server.ts)
+
+```mermaid
+sequenceDiagram
+    participant A as Old socket
+    participant S as Sync service
+    participant B as Replacement socket
+    B->>S: Reopen same board and session
+    S->>S: Admit and replace tracked transport
+    S-->>A: Terminate superseded socket
+    A-->>S: Late close cannot clear replacement
+    B->>S: Continue native synchronization
+```
+
+This condition is an ownership check on the map entry. It distinguishes “this socket closed” from “the current socket closed.” The map key includes the board and the verified session namespace. [Transport handover](../../sync-server/server.ts)
+
+```ts
+client.once("close", () => {
+  if (transports.get(transportId) === client) transports.delete(transportId);
+});
+```
+
+## Work through a Storage timeout
+
+The owner lookup has its own bound. The delete path then creates a six-second abort signal. The row deletion has a narrower bound nested inside that shared budget. After a successful row deletion, object cleanup inherits the remaining time. Passing the signal into storage requests matters because a timer that only rejects a caller's promise could leave network activity running. A failed object cleanup can leave an orphan. The authorized board stays deleted, and the service can continue local document cleanup. [Directory adapter](../../sync-server/index.ts) · [Storage cleanup](../../lib/board-thumbnails/storage.ts)
+
+Interviewers may ask what to measure next. Start by choosing a realistic scenario and observing session counts, room lifetimes, authorization call volume, and shutdown outcomes. A code inspection can identify potentially unbounded inputs. It cannot establish a measured capacity ceiling or demonstrate disaster recovery. [Security boundaries](../security.md) · [Future verification](../roadmap.md#future-improvements)

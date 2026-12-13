@@ -25,3 +25,29 @@ abortSignal: signal,
 ```
 
 These SDK options request JSON output and allow the HTTP transport to abort. Output still needs application validation. The adapter retries HTTP 502, 503 or 529 once, after an abortable 300 ms wait. The concurrency lease is the configured deadline plus 15 seconds. Release clears the lease on completion when safe and preserves quota history. The separate release RPC has its own bounded timeout.
+
+## Draw the trust boundary
+
+```mermaid
+sequenceDiagram
+    participant C as Browser
+    participant A as Next.js AI handler
+    participant D as PostgreSQL
+    participant G as Gemini
+    C->>A: Authenticated board request
+    A->>A: Validate input and permission
+    A->>D: Acquire requester quota and lease
+    A->>G: Send prompt and provider schema
+    G-->>A: Structured JSON text
+    A->>A: Parse JSON and validate semantics
+    A->>D: Release lease when safe
+    A-->>C: Validated data or safe error
+```
+
+The model predicts likely tokens. Asking for a JSON object constrains the shape of those tokens. Parsing confirms valid JSON syntax, and Zod confirms the resulting data satisfies this operation's rules. An edge with a nonexistent target can be valid JSON and still be useless. Grounding and factual accuracy are separate problems even after validation.
+
+### Walk through a quota race
+
+Imagine a user with four recent requests who clicks in two tabs. Both handlers reach PostgreSQL. A transaction-scoped advisory lock for the same user makes one admission wait. The first request inserts a usage record and lease before committing, so the second observes the updated limits. Minute and day limits count rolling windows based on recorded start times. Releasing a completed lease restores concurrency capacity while preserving the request's usage history. If a worker dies, passage of the lease expiry time restores concurrency capacity. [AI limits migration](../../supabase/migrations/20261212230000_add_ai_rate_limits.sql)
+
+The deadline accounts for elapsed time since entering the service before arming the abort timer. The release call is separately bounded. A provider HTTP 400 can indicate a malformed request or unsupported schema, so repeating the same payload provides little benefit. A temporary upstream 503 is a candidate for a single retry within the existing time budget. [Provider adapter](../../lib/ai/gemini.ts)

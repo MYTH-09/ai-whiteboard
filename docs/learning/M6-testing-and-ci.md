@@ -44,3 +44,20 @@ Browser automation can verify how authentication, rendering, permissions and syn
 The prior local suite passed all three scenarios. CI first failed to install Chromium under Ubuntu 26.04. After pinning the browser job to Ubuntu 24.04 on a PR, installation succeeded but assertions timed out while waiting for canvas connection or board rename. A local development server lock and an overlay intercepting a menu click also complicated the earlier harness. Automated E2E is deferred while the project keeps Vitest, coverage and production build verification. [CI and deferred browser automation](../testing.md#ci-and-deferred-browser-automation)
 
 Use the [command reference](../commands.md#lint-types-tests-and-coverage) for current local checks.
+
+## Read a CI failure before changing CI
+
+1. Find the failed job and command. If TypeScript reports a missing framework-generated helper, compare generated files on a clean checkout with those on a machine that has already run the dev server.
+2. Repair the dependency between steps. `next typegen` generates the types the TypeScript step consumes. `&&` stops the second command if generation fails.
+3. Separate an environment failure from a workflow assertion. A Chromium install error on Ubuntu 26.04 differs from a successful install followed by a canvas-connection timeout. The latter does not establish a product root cause by itself.
+4. Record local results and remote results separately. The M6 remote quality and build jobs passed on the checkpoint commit. The final CI workflow no longer includes Playwright. [Recorded results and CI runs](../testing.md#verified-final-m6-checkpoint)
+
+```sh
+next typegen && tsc --noEmit
+```
+
+## Coverage exercise
+
+Imagine testing a permission check with an owner fixture and getting a green test. The owner branch ran, but the forbidden branch might still contain a bug. Add a different identity, assert the actual rejection, and choose a boundary that matters. An RLS check should assert that the database returns no accessible row using a restricted role. A mocked provider call can prove the HTTP response mapping and that rejected requests consume no provider quota. It cannot establish live model behavior.
+
+The current V8 coverage floors are 56% statements, 51% branches, 50% functions and 58% lines. The recorded local checkpoint had 184 passing tests and coverage of 59.58%, 53.84%, 52.36% and 61.92% in that order. Treat those measurements as historical evidence, with the configuration providing the reusable gate. [Vitest configuration](../../vitest.config.ts)

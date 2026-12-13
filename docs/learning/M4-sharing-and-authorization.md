@@ -14,9 +14,9 @@ The app signs a short-lived authorization claim. The sync server verifies the si
 
 ```ts
 room.handleSocketConnect({
-  sessionId,
-  socket,
-  meta,
+  sessionId: sessionIdForRoom,
+  socket: client,
+  meta: { userId: claims.sub, name: claims.name ?? "Collaborator", ...access },
   isReadonly: access.role === "viewer",
   objectAccess: "read",
 });
@@ -35,3 +35,32 @@ An editor working on several boards consumes their own AI quota, and a viewer su
 ## Practice
 
 Open owner, editor and viewer browser sessions. Draw as editor and observe propagation. Downgrade the editor and identify which account reconnects. Compare a stale ticket rejection with an expired ticket rejection. Explain why publishing a thumbnail needs a second permission check after upload, and why instant revocation of an already-issued signed URL is a different problem.
+
+## Walk a downgrade through the layers
+
+1. The owner requests a role update. A server action validates the identifiers and checks the manage-members permission. RLS also checks the owner on the write.
+2. PostgreSQL changes the member role and renews its version. Even if the member is later upgraded, an earlier ticket with the same role string can no longer match the current version.
+3. The application sends the sync process a signed invalidation request. Only the affected board and user's stale sessions close. Periodic live checks catch out-of-band changes or a missed notification.
+4. The client obtains fresh authorization on reconnect. tldraw creates a native read-only session for a viewer. Even a client that manually enables edit controls cannot use that session to change document records.
+5. AI permission and thumbnail permission are checked at their own server boundaries. A viewer's summary uses that viewer's quota. A previously minted thumbnail URL can outlive board authorization until its short expiry.
+
+```mermaid
+sequenceDiagram
+    participant O as Owner
+    participant A as Server Action
+    participant D as PostgreSQL
+    participant S as Sync server
+    participant M as Member tab
+    O->>A: Downgrade editor to viewer
+    A->>D: Update role under owner RLS
+    D-->>A: New membership version
+    A->>S: Signed invalidation
+    S-->>M: Close stale session
+    M->>S: Reconnect with fresh viewer ticket
+    S->>D: Check current role and version
+    S-->>M: Admit native read-only session
+```
+
+## Reason about lookup and disclosure
+
+A directory lookup answers “is this exact email registered?” Even returning just a yes/no can expose account existence to an abusive caller. The lookup is limited to verified owners managing their board and budgeted across the owner's requests. The privileged SQL has a narrow purpose and rechecks the owner/board pair. Keep it distinct from the ordinary authenticated write, where RLS independently controls membership mutations. A composite `(board_id, user_id)` primary key also guards against two concurrent additions creating duplicate memberships. [Member repository](../../lib/board-members/repository.ts) · [Directory migration](../../supabase/migrations/20261213010000_add_board_member_directory.sql)
