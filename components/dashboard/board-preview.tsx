@@ -1,8 +1,12 @@
 "use client";
 
 import { useTheme } from "next-themes";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { LayoutGrid } from "lucide-react";
+
+const subscribeHydration = () => () => {};
+const clientSnapshot = () => true;
+const serverSnapshot = () => false;
 
 export function BoardPreview({ title, url, darkUrl }: {
   title: string;
@@ -11,7 +15,9 @@ export function BoardPreview({ title, url, darkUrl }: {
 }) {
   const { resolvedTheme } = useTheme();
   const [failed, setFailed] = useState<string[]>([]);
-  const preferred = resolvedTheme === "dark" && darkUrl ? [darkUrl, url] : [url];
+  // The saved theme is only available in the browser. Hydrate with the same URL as SSR.
+  const hydrated = useSyncExternalStore(subscribeHydration, clientSnapshot, serverSnapshot);
+  const preferred = hydrated && resolvedTheme === "dark" && darkUrl ? [darkUrl, url] : [url];
   const preview = preferred.find((value) => value && !failed.includes(value));
   if (!preview) {
     return (

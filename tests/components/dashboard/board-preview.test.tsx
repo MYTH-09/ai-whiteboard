@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 
 const theme = vi.hoisted(() => ({ resolvedTheme: "light" }));
@@ -31,4 +33,24 @@ it("uses the resolved dark variant and falls back to the existing light preview"
   fireEvent.error(screen.getByRole("img"));
   expect(screen.getByRole("img")).toHaveAttribute("src", "/light.webp");
   theme.resolvedTheme = "light";
+});
+
+it("hydrates the server preview before applying the browser's dark theme", async () => {
+  const preview = <BoardPreview title="Themed board" url="/light.webp" darkUrl="/dark.webp" />;
+  const container = document.createElement("div");
+  container.innerHTML = renderToString(preview);
+  expect(container.querySelector("img")).toHaveAttribute("src", "/light.webp");
+
+  theme.resolvedTheme = "dark";
+  const report = vi.spyOn(console, "error").mockImplementation(() => {});
+  let root: ReturnType<typeof hydrateRoot> | undefined;
+  try {
+    await act(async () => { root = hydrateRoot(container, preview); });
+    expect(report).not.toHaveBeenCalled();
+    expect(container.querySelector("img")).toHaveAttribute("src", "/dark.webp");
+  } finally {
+    if (root) await act(async () => root?.unmount());
+    report.mockRestore();
+    theme.resolvedTheme = "light";
+  }
 });

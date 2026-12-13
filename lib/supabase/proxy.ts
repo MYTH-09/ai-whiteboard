@@ -95,7 +95,7 @@ export async function updateSession(request: NextRequest) {
         return redirectTo("/login");
     }
 
-    if (isAuthenticated && isAuthRoute) {
+    if (isAuthenticated && (pathname === "/" || isAuthRoute)) {
         return redirectTo("/dashboard");
     }
 

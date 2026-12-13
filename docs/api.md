@@ -1,10 +1,20 @@
 # API reference
 
+- [Public routes](#public-routes)
 - [HTTP endpoints](#http-endpoints)
 - [AI contracts and examples](#ai-input-and-output)
 - [Server Actions](#server-actions)
 - [WebSocket lifecycle](#websocket-lifecycle)
 - [Internal sync control](#internal-sync-control)
+
+## Public routes
+
+| Path | Behavior |
+|---|---|
+| `/` | Public landing page for guests. The Next.js proxy verifies the existing Supabase session and redirects authenticated users to `/dashboard`. |
+| `/login` and `/signup` | Guest authentication forms. Authenticated users are redirected to `/dashboard`. |
+
+The session check runs in the request proxy, so the landing page can render without reading request cookies or fetching private board data. [Landing route](../app/page.tsx) · [Request proxy](../proxy.ts)
 
 ## HTTP endpoints
 
