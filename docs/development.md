@@ -46,6 +46,6 @@ Start both services as usual. Use separate browser profiles for different test i
 
 ## Testing on a fresh checkout
 
-Use the pinned Node and npm from the repository. Install once with `npm ci`, then run `npm run check` and `npm run test:coverage`. For browser verification install Chromium with `npx playwright install chromium`, then run `npm run test:e2e` or `npm run test:e2e:ui`. Linux CI also installs browser OS libraries with `npx playwright install --with-deps chromium`.
+Install with `npm ci` using the pinned Node and npm versions. Run `npm run check` and `npm run test:coverage`. The typecheck script runs `next typegen` before TypeScript, so a fresh checkout does not need a prior development server or build. CI runs lint, typecheck and Vitest coverage, followed by a production build with loopback public placeholders. These checks need neither hosted Supabase credentials nor a Gemini key.
 
-The browser harness launches its own services on loopback ports 3210–3212 and uses synthetic accounts. Keep those ports available. It overrides the application endpoints and credentials required by the suites, uses a disposable workspace with temporary SQLite data, and cleans up on shutdown. Prefer running coverage and the browser suite sequentially locally. The production build job uses loopback public placeholders and does not start services or require secrets.
+Automated browser E2E testing is deferred. Use the [manual regression scenarios](testing.md#manual-regression) for browser verification.

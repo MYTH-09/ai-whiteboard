@@ -8,7 +8,7 @@ The testing pyramid favors many fast checks and a few broad browser scenarios. A
 
 ```mermaid
 flowchart TD
-    Browser[Browser workflows]
+    Browser[Future automated browser workflows]
     Integration[Integration: SQL, WebSocket and SQLite]
     Unit[Unit: schemas, authorization and UI state]
     Browser --> Integration --> Unit
@@ -22,33 +22,25 @@ We measure all application files in scope, including files tests never load. The
 
 ## Fixtures, stubs and isolation
 
-A fixture supplies repeatable test inputs. The browser uses synthetic owner, editor and viewer accounts and creates boards through the UI. The Supabase fixture stands in for the Auth and PostgREST service interfaces. Gemini structured generation uses a deterministic stub at the HTTP boundary. Neither mock proves that the external service behaves the same way in production. PGlite runs actual RLS and quota SQL, while the native sync process uses real SQLite and WebSockets. This avoids Docker, hosted resources, email delivery and Gemini quota at the cost of leaving real service integration to separately authorized testing.
-
-Playwright browser contexts have separate cookies and storage. That makes owner/editor/viewer checks more realistic than switching one shared session between users. Assertions such as `toBeVisible()` retry until the browser reaches the expected state. Prefer them over arbitrary sleeps. The browser server starts once, but test boards are disposable and the whole in-memory directory and temporary SQLite directory are thrown away with the server.
-
-```ts
-const editor = await sessions.signIn("editor");
-const shared = editor.getByRole("region", { name: "Shared with you" });
-await expect(shared.getByRole("link", { name: /Shared permission flow/ })).toContainText("Editor");
-```
-
-The accessible heading and role label are the API exercised here. Canvas tools use native SDK test IDs and narrowly scoped selectors. Test fixtures live under `tests/e2e/` and are never loaded by the regular application entry points.
+A fixture supplies repeatable inputs, such as synthetic board owners or membership rows. PGlite runs actual RLS and quota SQL in a disposable database. The WebSocket tests use the real sync server and temporary SQLite directories. Unit tests stub Gemini to exercise response validation and quota behavior without calling the provider. These checks complement manual browser verification.
 
 ## CI diagnosis and pipeline
 
-The prior GitHub Actions failure remains unconfirmed. The GitHub CLI was absent and the unauthenticated Actions API returned 404. The pinned local Node and npm worked with `npm ci`. The build with blank Supabase inputs succeeded, so those values could not be established as the cause of the remote failure. The workflow now provides deterministic loopback public inputs for the build and uses an independently started fixture for browser coverage. Review a new remote run before calling CI repaired.
+A pipeline contains jobs, each executed on a runner. The quality job uses Ubuntu 24.04 and runs lint, typecheck and Vitest with coverage. The dependent job builds the application. Coverage reports are uploaded as artifacts.
 
-The local browser harness reproduced a separate startup issue. Next.js refused a second dev process in the same workspace because the existing dev server held its lock. The test launcher now isolates the source and build output, hard-links the installed dependencies, and excludes local environment files. The browser test opens the logout menu by keyboard because the dev badge can intercept pointer clicks.
-
-A pipeline is the overall workflow. Jobs run on separate runners, each a fresh environment. This repository checks lint and TypeScript, then runs Vitest with coverage. After that job passes, the build and Chromium jobs can run on separate runners. This keeps test databases and browsers from competing for one runner. Actions cancels superseded runs on the same branch or pull request. Reports, Playwright traces and screenshots are artifacts retained for debugging.
+On a fresh runner, plain `tsc --noEmit` failed with `TS2304` because Next.js had not generated the global `LayoutProps` helper. The typecheck script now runs `next typegen && tsc --noEmit`. [Failed quality run](https://github.com/MYTH-09/ai-whiteboard/actions/runs/49068241420)
 
 ```mermaid
 flowchart LR
-    Push[Push or pull request] --> Quality[Install, lint, typecheck and coverage]
+    Push[Push or pull request] --> Quality[Install, lint, typecheck and Vitest coverage]
     Quality --> Build[Production build]
-    Quality --> E2E[Chromium with isolated services]
     Quality --> Coverage[Coverage artifact]
-    E2E --> Failure[Trace and screenshots on failure]
 ```
 
-Use the [command reference](../commands.md#m6-tests-and-reports) for local checks. Keep browser and coverage runs separate locally. M6 Step 2 will expand failure and recovery verification. M6 Step 3 will cover performance and security auditing.
+## Future automated E2E
+
+Browser automation can verify how authentication, rendering, permissions and synchronization work together. Isolated browser contexts let different identities edit or view the same board while keeping their cookies separate. Those tests depend on an operating system, browser binaries, application startup and asynchronous UI state. Prefer explicit readiness checks and accessible locators when introducing them again.
+
+The prior local suite passed all three scenarios. CI first failed to install Chromium under Ubuntu 26.04. After pinning the browser job to Ubuntu 24.04 on a PR, installation succeeded but assertions timed out while waiting for canvas connection or board rename. A local development server lock and an overlay intercepting a menu click also complicated the earlier harness. Automated E2E is deferred while the project keeps Vitest, coverage and production build verification. [CI and deferred browser automation](../testing.md#ci-and-deferred-browser-automation)
+
+Use the [command reference](../commands.md#m6-tests-and-reports) for current local checks.
