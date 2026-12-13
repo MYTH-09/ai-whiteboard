@@ -1,5 +1,15 @@
 # Architecture
 
+- [System boundaries](#responsibilities-and-boundaries)
+- [Authentication and App Router](#authentication-and-app-router)
+- [Board creation](#board-creation)
+- [Canvas admission](#canvas-connection-and-admission)
+- [Collaborative editing and persistence](#collaborative-editing-and-persistence)
+- [Sharing](#membership-management) and [revocation](#shared-board-permissions)
+- [AI workflows](#flowchart-generation)
+- [Thumbnail publication](#thumbnail-publication)
+- [Failure handling and topology](#failure-handling-and-topology)
+
 ```mermaid
 flowchart LR
  B[Browser / tldraw] -->|HTTPS| N[Next.js]
@@ -11,10 +21,11 @@ flowchart LR
  B <-->|WebSocket| W[Node sync server]
  W --> P
  W --> D[(SQLite document storage)]
+ N -->|Private control requests| W
 ```
 
 ## Responsibilities and boundaries
-Next.js owns authentication, role-aware dashboard and board metadata, AI endpoints and ticket issuance. The sync server owns authoritative document rooms and durable canvas records. Supabase stores users, board metadata, thumbnails and AI admission state, not duplicate canvas snapshots. Browser session state (camera, selection) differs from shared document state; presence is transient.
+Next.js owns authentication, role-aware dashboard and board metadata, AI endpoints and ticket issuance. The sync server owns authoritative document rooms and durable canvas records. Supabase stores identities, board metadata, access relationships, thumbnails and AI admission state. SQLite holds the live canvas document. Browser session state (camera, selection) differs from shared document state; presence is transient.
 
 ## Board open sequence
 1. Authenticate via Supabase cookies; server verifies the user and board read permission.
@@ -112,3 +123,186 @@ Next.js includes a normalized display name in the board connection ticket. The s
 ## M6 lifecycle hardening
 
 The sync server tracks the current WebSocket by board and verified session. A same-session replacement closes the superseded transport after tldraw hands over the session. Different tabs retain distinct session IDs. Board deletion also bounds its best-effort thumbnail cleanup with a shared deadline for Storage list and delete calls. SQLite remains authoritative, and the existing reconciliation process handles orphaned canvas files. Broader Storage reconciliation remains future work.
+
+## Authentication and App Router
+
+Route groups provide layouts for auth, dashboard and editor without changing URLs. The root layout supplies theme and feedback providers. The protected workspace and board paths get cookie handling through [proxy.ts](../proxy.ts). The proxy refreshes session state and redirects obvious unauthenticated navigation. Server reads use a fresh verified user and RLS-filtered data, keeping access enforcement at the operation boundary. The board page uses `io()` and Suspense so request-specific work can stream behind a skeleton with Cache Components enabled. [Protected board page](../app/%28editor%29/boards/%5BboardId%5D/page.tsx) · [Next config](../next.config.ts)
+
+Client components own prompts, dialogs, native canvas interaction and theme controls. Server Actions receive form input and revalidate affected pages after mutations. HTTP Route Handlers expose the sync ticket, AI generation and thumbnail operations. Privileged keys stay on the server. [API and action contracts](api.md)
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant N as Next.js
+    participant A as Supabase Auth
+    B->>N: Submit login form to signIn
+    N->>A: Verify password and create session
+    A-->>N: Session or authentication error
+    N-->>B: Set cookies and redirect to dashboard on success
+    B->>N: Request a protected page
+    N->>A: Verify or refresh session
+    N-->>B: Render authorized data or redirect to login
+```
+
+Signup can require email confirmation in Supabase. The confirmation callback exchanges a code using the initiating browser's PKCE verifier and redirects to a fixed app destination. Sign-out clears the local session. [Auth actions](../app/%28auth%29/actions.ts) · [Confirmation route](../app/auth/confirm/route.ts) · [Session proxy](../lib/supabase/proxy.ts)
+
+## Board creation
+
+```mermaid
+sequenceDiagram
+    participant B as Dashboard
+    participant A as createBoardAction
+    participant P as PostgreSQL
+    B->>A: FormData with title
+    A->>A: Validate title and verify account
+    A->>P: Insert title and verified owner UUID
+    P->>P: Check RLS and assign UUID and timestamps
+    P-->>A: New board row
+    A-->>B: Revalidate dashboard and return board ID
+```
+
+Metadata creation does not preallocate room storage. The first successful socket admission opens the SQLite file. Board access and dashboard discovery use authenticated queries through [the board repository](../lib/boards/repository.ts). The editor page selects the role while the room independently authorizes each connection.
+
+## Collaborative editing and persistence
+
+```mermaid
+sequenceDiagram
+    participant E as Editor tab
+    participant R as TLSocketRoom
+    participant D as SQLite
+    participant V as Peer tab
+    E->>E: Apply optimistic edit to local store
+    E->>R: Send native document diff
+    R->>R: Check native session write permissions
+    alt Accepted edit
+        R->>D: Apply changes using SQLiteSyncStorage
+        R-->>V: Broadcast document change
+        R-->>E: Acknowledge, discard or provide rebase diff
+        E->>E: Rebase pending local changes
+    else Viewer write
+        R-->>E: Reject document mutation
+    end
+```
+
+The SDK defines diff ordering, native conflict handling, persistence format, hydration, presence and reconnect behavior. The application defines access checks, room routing, file ownership, lifecycle and user-facing feedback. A reconnect asks for a fresh ticket. The SDK can resume from buffered history or hydrate again and replay still-pending changes from the live client store. Reloading an offline tab can lose edits the server never received. The status indicator describes the connection rather than acknowledgment of every edit. [Native sync learning notes](learning/M5-presence-and-collaboration.md)
+
+The room adapter uses WAL and full synchronous mode. Room eviction closes SQLite handles without deleting the file. The room server serializes board admission, permission checks and deletion with a per-board queue. The browser stores preferences and local editor state separately from synchronized document and presence records. [Room storage](../sync-server/rooms.ts) · [Database ownership](database.md)
+
+## Sharing a board
+
+```mermaid
+sequenceDiagram
+    participant O as Owner
+    participant N as Member Server Action
+    participant Q as Privileged directory RPC
+    participant P as PostgreSQL
+    participant E as Member browser
+    participant D as Next.js dashboard
+    O->>N: Add exact email with editor or viewer role
+    N->>N: Verify ownership and validate input
+    N->>Q: Resolve email with per-owner quota
+    Q-->>N: Unique registered account ID or safe failure
+    N->>P: Insert membership through authenticated RLS
+    N-->>O: Refresh roster
+    E->>D: Open dashboard with session cookie
+    D->>P: Query boards with authenticated Supabase client
+    P-->>D: Metadata and visible memberships under RLS
+    D-->>E: Owned and shared board sections
+```
+
+The last interaction is mediated by Next.js and the cookie-backed Supabase client. Copying a board URL creates no authorization token. Changes to existing members follow the separate revocation sequence above.
+
+## Flowchart generation
+
+```mermaid
+sequenceDiagram
+    participant B as Assistant
+    participant N as Flowchart Route Handler
+    participant P as PostgreSQL admission
+    participant G as Gemini
+    participant D as Dagre and tldraw
+    B->>N: Submit prompt
+    N->>P: Authorize board and acquire requester lease
+    N->>G: Request structured semantic graph
+    G-->>N: Graph JSON
+    N->>N: Validate sizes, node IDs and edge references
+    N-->>B: Validated graph
+    B->>D: Lay out and preview
+    B->>D: Explicitly insert shapes and bindings
+```
+
+[`layoutFlowchart`](../lib/flowchart/layout.ts) uses a named multigraph with top-to-bottom ranking. [`mapFlowchartShapes`](../lib/flowchart/tldraw-shapes.ts) turns the layout into native geometries and arrow bindings with fresh IDs. Aligned edges can be straight and turning edges use native elbows. The preview approximates final elbow routes. Dense diagrams can have crossing or shared segments. [Flowchart learning notes](learning/M3-flowchart-generation.md)
+
+## Brainstorming
+
+```mermaid
+sequenceDiagram
+    participant B as Assistant
+    participant N as Brainstorm Route Handler
+    participant G as Gemini
+    participant C as Native canvas
+    B->>N: Submit prompt
+    N->>N: Verify role, validate and acquire lease
+    N->>G: Request structured ideas
+    G-->>N: Title and ideas
+    N-->>B: Validated list
+    B->>C: Explicitly insert native notes
+    C->>C: Measure wrapped handwriting and place grid
+```
+
+[`insertBrainstorm`](../lib/brainstorm/insert.ts) uses a native font and a measured three-column grid. Flowcharts and notes share [`insertCanvasShapes`](../lib/canvas/insert-shapes.ts), which checks permissions and shape capacity, sets a history mark, and rolls back a failed insertion. Successful writes sync like ordinary editor changes.
+
+## Summarization
+
+```mermaid
+sequenceDiagram
+    participant B as Browser canvas
+    participant N as Summary Route Handler
+    participant G as Gemini
+    B->>B: Extract supported text and bound relations from current page
+    B->>N: Submit semantic content
+    N->>N: Authorize, validate limits and acquire lease
+    N->>G: Request summary of supplied data
+    G-->>N: Overview, points and action items
+    N-->>B: Show validated summary for copy
+```
+
+[`extractBoardContent`](../lib/board-content/extract.ts) sends semantic content through the app API. It omits the canvas snapshot, images and presence. The server treats submitted text as untrusted and enforces the limits independently. Gemini can produce inaccuracies, and the application does not cross-check the submitted page against SQLite.
+
+All three features share [`generateForBoard`](../lib/ai/service.ts) and [`requestStructured`](../lib/ai/gemini.ts). The provider returns JSON constrained by its schema, followed by authoritative application validation. Admission charges the verified requester, uses a rolling minute/day quota and a concurrent lease, and gives the provider a configurable deadline. Selected transient provider failures get one retry within the budget. Timed-out work can remain leased until expiry. [AI limits](api.md#ai-input-and-output)
+
+## Thumbnail publication
+
+```mermaid
+sequenceDiagram
+    participant E as Editable board
+    participant N as Thumbnail Route Handler
+    participant S as Private Storage
+    participant P as PostgreSQL
+    E->>N: Get current version
+    E->>E: Export first page in light and dark variants
+    E->>N: Upload variants with expected version
+    N->>S: Stage private object paths
+    N->>P: Recheck permission and compare and swap version
+    alt Published
+        N->>S: Remove obsolete objects when possible
+        N-->>E: 204 No Content
+    else Conflict
+        N->>S: Remove staged objects when possible
+        N-->>E: 409 Conflict
+    end
+```
+
+[`BoardThumbnail`](../components/whiteboard/board-thumbnail.tsx) listens to first-page document record changes rather than cursor movement. The scheduler debounces changes and throttles writes. WebP is preferred, with PNG fallback. Dashboard reads sign authorized objects for 120 seconds. Failed exports or missing images leave a fallback preview. [Storage and schemas](database.md#storage-and-sqlite)
+
+## Failure handling and topology
+
+| Boundary | Implemented behavior | Limitation |
+|---|---|---|
+| Socket reconnect | Fresh ticket, authorization check on admission, SDK hydration and replacement transport cleanup | No guarantee for unsent edits after closing or refreshing a tab |
+| Permission changes | Signed invalidation after committed membership change and periodic fallback | Existing sessions can have a short revocation window |
+| AI failure | Bounded validated input/output, sanitized errors, deadline, lease expiry | Provider can finish already-admitted work after timeout or revocation |
+| Persistence | One authoritative sync server and one SQLite document database per board | No active-active failover or verified backup/restore drill |
+| Deletion | Close room, delete owned row, attempt bounded Storage cleanup and remove SQLite files | Ambiguous failures and out-of-band deletes can leave files, with periodic reconciliation for SQLite only |
+
+A deployment would need a TLS-capable web origin, reachable WSS endpoint, a private internal sync path, matching ticket secrets, a single authoritative sync process per set of boards, and durable disk. This is a topology constraint, with no production deployment claimed. Scaling requires explicit board affinity and ownership to prevent two authoritative rooms writing independently. [Architecture decisions](decisions.md) · [Security and limits](security.md)

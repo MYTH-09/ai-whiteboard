@@ -43,4 +43,4 @@ Browser automation can verify how authentication, rendering, permissions and syn
 
 The prior local suite passed all three scenarios. CI first failed to install Chromium under Ubuntu 26.04. After pinning the browser job to Ubuntu 24.04 on a PR, installation succeeded but assertions timed out while waiting for canvas connection or board rename. A local development server lock and an overlay intercepting a menu click also complicated the earlier harness. Automated E2E is deferred while the project keeps Vitest, coverage and production build verification. [CI and deferred browser automation](../testing.md#ci-and-deferred-browser-automation)
 
-Use the [command reference](../commands.md#m6-tests-and-reports) for current local checks.
+Use the [command reference](../commands.md#lint-types-tests-and-coverage) for current local checks.

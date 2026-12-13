@@ -1,6 +1,17 @@
 # Architecture Decision Records
 
-This document records significant architectural and engineering decisions made throughout the project.
+The detailed records below describe current decisions and their trade-offs. Historical notes are retained under the index.
+
+| Decision record | Scope |
+|---|---|
+| [001 · Canvas synchronization and persistence](decisions/001-canvas-sync.md) | Native tldraw sync, SQLite versus snapshot persistence, room authority |
+| [002 · Supabase authorization](decisions/002-supabase-authorization.md) | Verified identity, PostgreSQL RLS and role boundaries |
+| [003 · Structured AI and Dagre](decisions/003-structured-ai-and-dagre.md) | Server-side generation, validation and editable graph layout |
+| [004 · Testing and deferred browser E2E](decisions/004-testing-and-deferred-browser-e2e.md) | Vitest, coverage gates and deferring browser automation |
+
+## Historical and supporting decisions
+
+The internal labels in this section are retained from the earlier milestone notes. File numbers above identify the expanded records.
 
 ## ADR-001: Use Next.js as a Full-Stack Framework
 

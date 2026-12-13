@@ -16,7 +16,7 @@ Trace login to dashboard, then board creation from form to database. Explain PKC
 
 ## Trace authentication and ownership
 
-[`signUp`, `signIn`, and `signOut`](../../app/%28auth%29/actions.ts) use the Supabase server client. The [confirmation route](../../app/auth/confirm/route.ts) exchanges the PKCE code for a session. The [proxy](../../proxy.ts) delegates cookie refresh to [lib/supabase/proxy.ts](../../lib/supabase/proxy.ts). Board reads still verify the user and authorize the query through [getBoard](../../lib/boards/repository.ts) and [requireBoardAccess](../../lib/boards/authorization.ts). Think of a cookie as evidence for the current user and the owner lookup as a separate permission decision.
+[`signUp`, `signIn`, and `signOut`](../../app/%28auth%29/actions.ts) use the Supabase server client. The [confirmation route](../../app/auth/confirm/route.ts) exchanges the PKCE code for a session. The [proxy](../../proxy.ts) delegates cookie refresh to [lib/supabase/proxy.ts](../../lib/supabase/proxy.ts). Board reads still verify the user and authorize the query through [getBoard](../../lib/boards/repository.ts) and [requireBoardAccess](../../lib/boards/authorization.ts). Think of a cookie as evidence for the current user and the current role lookup as a separate permission decision.
 
 ```sql
 -- From the owner policy

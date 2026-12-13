@@ -85,3 +85,17 @@ Keep using manual browser smoke checks alongside integration tests. Before resto
 The [sync test](../tests/unit/canvas-sync.test.ts) checks that a replacement WebSocket closes its predecessor and leaves a separate session connected. The [thumbnail cleanup test](../tests/unit/thumbnail-cleanup.test.ts) confirms that a shared cancellation signal reaches both Storage listing and deletion. The [board action test](../tests/unit/boards/actions.test.ts) checks that unexpected backend details are excluded from logs and the public response. All run locally with Vitest. Automated browser E2E remains deferred.
 
 Final local review verification passed lint and typecheck, all 184 Vitest tests, the existing coverage thresholds, and the production build. Coverage was 59.58% statements, 53.84% branches, 52.36% functions and 61.92% lines.
+
+## Verified final M6 checkpoint
+
+The local M6 log records 33 test files and 184 tests passing, the coverage below, a successful local build, and an npm audit report with zero known vulnerabilities at that time. The authenticated GitHub Actions log for commit `23a4823` independently confirms both quality and production build jobs succeeded. Its coverage differs slightly from the local run. [CI run 49071754651](https://github.com/MYTH-09/ai-whiteboard/actions/runs/49071754651)
+
+| Recorded run | Tests | Statements | Branches | Functions | Lines |
+|---|---:|---:|---:|---:|---:|
+| Local M6 hardening | 184 | 59.58% | 53.84% | 52.36% | 61.92% |
+| GitHub Actions M6 hardening | 184 | 59.53% | 53.77% | 52.36% | 61.92% |
+| Current floors | — | 56% | 51% | 50% | 58% |
+
+The clean-checkout quality job runs `npm ci`, lint and `next typegen && tsc --noEmit`, then Vitest with coverage. The quality runner is Ubuntu 24.04. The dependent production build uses `ubuntu-latest` and public loopback placeholders. Earlier CI failed at `app/layout.tsx` with `TS2304` because plain TypeScript ran before Next generated `LayoutProps`. Integrating type generation into the typecheck command fixed that dependency. [CI workflow](../.github/workflows/ci.yml) · [Original typecheck failure](https://github.com/MYTH-09/ai-whiteboard/actions/runs/49068241420)
+
+These are checkpoint observations. Coverage omits browser behavior outside Vitest, test SQL runs on local PGlite fixtures, and the repository has no continuing browser automation. The successful CI run does not verify a hosted deployment, all Supabase service configuration, stress behavior or backup recovery.

@@ -64,3 +64,21 @@ Presence identity, name, color and role come from verified ticket and room metad
 The review traced verified identity and role checks through HTTP, Supabase RLS, privileged RPCs, WebSocket admission, AI quotas and thumbnail publication. No critical issue was identified. The confirmed high-priority availability finding was a superseded WebSocket remaining open after session handover. The sync server now terminates that transport while leaving the replacement and unrelated sessions active. Unexpected board-action failures log a fixed diagnostic instead of dumping a thrown object.
 
 Current security boundaries and expiry behavior remain in place. Periodic role checks still provide the fallback after out-of-band changes. Existing signed thumbnail URLs can remain valid until expiry, and distinct-session ingress limits are future capacity work. See the [engineering review](learning/M6-engineering-review.md) for scope and findings.
+
+## Secrets, request validation and residual risks
+
+- Public next environment variables include the app origin, publishable Supabase key and browser-reachable socket URL. Keep `SUPABASE_SECRET_KEY`, `SYNC_TICKET_SECRET`, `GEMINI_API_KEY` and optional smoke credentials server-side. Use a private internal sync address and avoid exposing query or authorization headers through proxy logs.
+- The server signs tickets with HS256 and verifies issuer, audience, expiration, age, board scope and current membership. A browser origin check supplements authentication. Non-browser clients can set their own Origin header, so signed tickets and the database check are the authorization boundary.
+- AI routes enforce bounded request bodies, validate semantic shape and check operation permissions before quota admission. Gemini receives submitted content for the feature used. Strict output validation and plain-text rendering reduce risk but cannot guarantee factual summaries or remove every prompt-injection effect.
+- Thumbnail PUT accepts limited PNG/WebP payloads with signature checks. The checked publication transaction uses the latest membership and expected version. Previously signed URLs remain usable until expiration if the object still exists.
+- Operational logs use codes and identifiers where useful. AI logs record request ID, operation, model, outcome and duration. They omit prompts, user content and provider response bodies. The M6 logging fix also removes raw unexpected board-action exceptions.
+
+| Residual risk | Current boundary |
+|---|---|
+| Temporary access after a role change | App writes recheck current permissions. Active sockets depend on notification or periodic recheck. Previously accepted edits remain in the document. |
+| Leaked ticket or signed preview URL | Short expiry limits reuse. A ticket still needs current board access and the correct audience. A signed image URL can be used by anyone holding it until it expires. |
+| Availability under many distinct sessions | Superseded transports close. Ingress budgets and high-load verification are deferred. |
+| Ambiguous Storage operations or out-of-band board deletion | Thumbnail cleanup is best effort. SQLite has periodic orphan reconciliation. |
+| Dependency or deployment configuration changes | The M6 audit reported zero known vulnerabilities for that dependency snapshot. Hosted configuration and future advisories require separate checks. |
+
+Sources [server authorization](../lib/boards/authorization.ts), [ticket verification](../lib/canvas-sync/tickets.ts), [request validation](../lib/ai/http.ts), [thumbnail publication](../supabase/migrations/20261213020000_enforce_shared_board_access.sql) and [engineering review](learning/M6-engineering-review.md).

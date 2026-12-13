@@ -2,9 +2,11 @@
 
 Accepted for M2 Step 2 · 2026-12-12
 
-## Context and decision
+## Context and problem
 
 M1 uses Supabase Auth and owner-scoped PostgreSQL board rows keyed by UUID. At the time of this decision, board deletion removed the row. M2 adds the canvas and its durable storage together using tldraw, `@tldraw/sync`, and `@tldraw/sync-core`, all pinned to **5.7.0**. Native synchronization gives the editor one write path for both solo editing and collaboration and avoids replacing temporary full-snapshot autosaving later.
+
+## Decision and rationale
 
 Run a separate lightweight Node.js WebSocket server on port **3001**, with one authoritative `TLSocketRoom` per active board UUID. Use a SQLite database file per board on durable disk, with `node:sqlite`'s `DatabaseSync`, `NodeSqliteWrapper`, and `SQLiteSyncStorage`. PostgreSQL remains authoritative for board existence, metadata, and permissions. Use private Supabase Storage for derived WebP or PNG thumbnails, with access mediated by board authorization.
 
@@ -54,3 +56,9 @@ The published 5.7.0 packages expose `useSync` with an async `uri` callback for f
 This decision moves sync into M2 and defers shared access to M4. Public deployment remains conditional on tldraw licensing approval.
 
 M4 completed member access using the same room and persistence design. See [active WebSocket permissions](../security.md#active-websocket-permissions) for the current ticket, read-only and revocation behavior.
+
+## Consequences and implementation
+
+Restart preserves the document when the SQLite directory is retained. Room affinity, verified backups and recovery are deployment responsibilities. Retrospectively, concurrent native updates against a second snapshot store would create a dual-write reconciliation problem. PostgreSQL remains the source of truth for whether the board exists and who may open it.
+
+[Room and storage factory](../../sync-server/rooms.ts) · [Sync admission](../../sync-server/server.ts) · [Ticket signing](../../lib/canvas-sync/tickets.ts)
