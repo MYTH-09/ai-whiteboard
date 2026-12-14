@@ -4,6 +4,12 @@ A shared, infinite canvas for mapping workflows, collecting ideas and summarizin
 
 Whiteboard sketches are quick to start but can take time to turn into workable diagrams. This project brings drafting and editing into the same workspace, where collaborators can refine generated content over a live connection.
 
+## Product showcase · AI flowcharts
+
+![Dark-mode whiteboard showing a branching order-processing flowchart on the canvas and its AI Assistant preview alongside it](docs/screenshots/ai-flowchart.png)
+
+A plain-language prompt becomes an editable order-processing diagram with bound arrows and labeled decision branches.
+
 **Status** · M0–M6 complete for the current scope. Public deployment, licensing clearance and release are pending.
 
 ## Features
@@ -13,6 +19,32 @@ Whiteboard sketches are quick to start but can take time to turn into workable d
 - **AI assistant** for editable flowcharts and brainstorming notes, plus copyable summaries of supported text and connections on the current page.
 - **Private sharing** for registered users. Owners manage access, editors can edit and generate content, and viewers can navigate and request summaries.
 - **Persistent boards** with private dashboard previews in light and dark variants.
+
+## Screenshots
+
+### Landing page
+
+![Dark-mode landing page with sign-in and get-started links above an illustrated whiteboard](docs/screenshots/landing.png)
+
+The public entry point introduces the workspace and offers sign-in and account creation.
+
+### Board dashboard
+
+![Dark-mode dashboard with separate owned and shared board sections, thumbnail previews, and an Editor role badge](docs/screenshots/dashboard.png)
+
+Owned and shared boards appear separately, with canvas thumbnails and a role badge on the shared board.
+
+### AI brainstorming
+
+![Nine colorful sticky notes on the dark canvas beside the AI Assistant’s brainstorm results](docs/screenshots/ai-brainstorming.png)
+
+Generated ideas appear as editable sticky notes after insertion.
+
+### Live collaboration
+
+![Two browser sessions showing the same dark-mode whiteboard side by side, with collaborator cursors and a selected shape](docs/screenshots/collaboration.png)
+
+Two sessions share the same canvas while each keeps its own view and selection.
 
 ## Architecture
 
